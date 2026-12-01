@@ -342,7 +342,7 @@ async function entregas(el, { param }) {
   el.innerHTML = `<div class="head"><h1>Entregas</h1></div>
   <div class="toolbar"><select id="sel">${opt(asg, 'id', (x) => x.title, a.id)}</select></div>
   <div class="tablewrap"><table><thead><tr><th>Alumno</th><th>Estado</th><th class="num">Calificación</th><th></th></tr></thead><tbody>${list.map((s) => { const x = sm.get(s.id);
-    return `<tr><td>${esc(listName(s))}</td><td>${x ? `<span class="badge ${x.score == null ? 'info' : 'ok'}">${x.score == null ? 'Entregada' : 'Calificada'}</span> <span class="muted small">${fmtDateTime(x.submitted_at)}</span>` : '<span class="badge">Sin entregar</span>'}${hojaBadge(s)}</td>
+    return `<tr><td>${esc(listName(s))}</td><td>${x ? `<span class="badge ${x.score == null ? 'info' : 'ok'}">${x.score == null ? 'Entregada' : 'Calificada'}</span> <span class="muted small">${fmtDateTime(x.submitted_at)}</span>${!x.file_path && !x.link_url && !x.body?.startsWith('📝 Hoja') ? ' <span class="badge warn">Sin archivo</span>' : ''}` : '<span class="badge">Sin entregar</span>'}${hojaBadge(s)}</td>
     <td class="num">${x ? gradeBadge(x.score, a) : '—'}</td><td class="right"><button class="btn soft sm" data-s="${s.id}">${x || hm.get(s.id) ? 'Revisar' : 'Calificar'}</button></td></tr>`; }).join('')}</tbody></table></div>`;
   $('#sel', el).onchange = (e) => { location.hash = '#/entregas/' + e.target.value; };
   el.onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) review(a, list.find((s) => s.id === b.dataset.s), sm.get(b.dataset.s), () => entregas(el, { param: [a.id] }), hm.get(b.dataset.s)); };
@@ -352,7 +352,7 @@ async function entregas(el, { param }) {
 function review(a, s, x, done, hoja) {
   const md = modal(s.full_name, `<p><b>${esc(a.title)}</b></p>
     ${x ? `<div class="card flat"><div class="muted small">Entregado ${fmtDateTime(x.submitted_at)}${a.due_at && new Date(x.submitted_at) > new Date(a.due_at) ? ' · <span class="badge bad">Tarde</span>' : ''}</div>
-      ${x.body ? `<div class="pre" style="margin-top:6px">${esc(x.body)}</div>` : ''}${x.link_url ? `<p><a href="${isUrl(x.link_url) ? esc(x.link_url) : '#'}" target="_blank" rel="noopener">Abrir enlace</a></p>` : ''}${x.file_path ? '<p><button class="btn soft sm" id="vf">Ver archivo</button></p>' : ''}</div>` : '<p class="muted">El alumno aún no entrega. Puedes calificar de todos modos.</p>'}
+      ${x.body ? `<div class="pre" style="margin-top:6px">${esc(x.body)}</div>` : ''}${x.link_url ? `<p><a href="${isUrl(x.link_url) ? esc(x.link_url) : '#'}" target="_blank" rel="noopener">Abrir enlace</a></p>` : ''}${x.file_path ? '<p><button class="btn soft sm" id="vf">Ver archivo</button></p>' : x.link_url ? '' : '<div class="msg err">⚠️ No adjuntó archivo, foto ni enlace: solo envió este comentario.</div>'}</div>` : '<p class="muted">El alumno aún no entrega. Puedes calificar de todos modos.</p>'}
     <div class="row"><div><label for="sc">Calificación (máx. ${topeDe(a)}${a.is_ae ? ' de ' + a.max_score + ', por ser actividad de evaluación' : ''})</label><input id="sc" type="number" step="0.1" min="0" max="${topeDe(a)}" value="${x?.score ?? ''}"></div></div>
     <label for="fb">Retroalimentación</label><textarea id="fb" rows="3">${esc(x?.feedback)}</textarea>
     <div class="foot">${x?.score != null ? '<button class="btn ghost" id="un">Quitar calificación</button>' : ''}<button class="btn" id="sv">Guardar</button></div>`);
