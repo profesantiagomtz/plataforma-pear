@@ -21,7 +21,27 @@ async function fn(action, payload) {
 }
 
 // ============================ PANEL ============================
+// Tareas de evaluación que se crean solas (publicadas) si todavía no existen, para que el alumno
+// pueda subir su evidencia. Se revisa una sola vez por navegador; si el profe la oculta después, se respeta.
+const AUTO_AE = [
+  { unit: '1.4', title: 'Simulación de mercado (Práctica final 1.4)', instructions: 'Sube tu reporte de la Simulación de mercado: PDF, Word (.docx) o fotos de tu cuaderno con tus tablas, cuentas, la gráfica y tus conclusiones.' },
+];
+async function asegurarAE() {
+  for (const t of AUTO_AE) {
+    const k = 'pear-auto-ae-' + t.unit;
+    try { if (localStorage.getItem(k)) continue; } catch { /* noop */ }
+    const { data: u } = await sb.from('units').select('id').eq('code', t.unit).maybeSingle();
+    if (!u) continue;
+    const { data: as, error } = await sb.from('assignments').select('id,published').eq('unit_id', u.id).eq('is_ae', true).order('created_at', { ascending: false });
+    if (error) continue;
+    let ok = true;
+    if (!as.length) ok = !(await sb.from('assignments').insert({ title: t.title, instructions: t.instructions, unit_id: u.id, is_ae: true, published: true, max_score: 100 })).error;
+    else if (!as.some((a) => a.published)) ok = !(await sb.from('assignments').update({ published: true }).eq('id', as[0].id)).error;
+    if (ok) try { localStorage.setItem(k, '1'); } catch { /* noop */ }
+  }
+}
 async function panel(el) {
+  await asegurarAE().catch(() => {});
   const today = todayStr();
   const [{ data: studs }, { data: subs }, { data: asg }, { data: sch }, { data: groups }, { data: evs }, { data: units }, { data: mats }, { data: prog }] = await Promise.all([
     sb.from('profiles').select('id,full_name,active,must_change_password,group_id').eq('role', 'student'),
@@ -275,6 +295,7 @@ function matForm(m, units, groups, done) {
 
 // ============================ TAREAS ============================
 async function tareas(el) {
+  await asegurarAE().catch(() => {});
   const [{ data: units }, { data: asg }, { data: groups }, { data: subs }] = await Promise.all([
     sb.from('units').select('*').order('ord'), sb.from('assignments').select('*').order('created_at', { ascending: false }), sb.from('groups').select('*').order('name'), sb.from('submissions').select('assignment_id,score'),
   ]);
