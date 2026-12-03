@@ -7,6 +7,15 @@ import { logEvent, setPresence, plain } from './live.js';
 import { hojaPage } from './hoja.js';
 import { OCULTOS } from './config.js';
 
+// Lleva el botón de la práctica final directo a la tarea de evaluación de ese propósito.
+async function linkTarea(code, a) {
+  if (!a) return;
+  try {
+    const { data: u } = await sb.from('units').select('id').eq('code', code).maybeSingle(); if (!u) return;
+    const { data: as } = await sb.from('assignments').select('id').eq('unit_id', u.id).eq('is_ae', true).eq('published', true).order('created_at', { ascending: false }).limit(1);
+    if (as?.[0]) a.href = '#/tareas/' + as[0].id;
+  } catch { /* noop */ }
+}
 const rich = (s) => String(s ?? '').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>');
 const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const KICK = { guia: '🤝 Con ayuda', lesson: '📘 Lección', match: '🧩 Actividad', mc: '🔁 Repaso rápido', order: '🔢 Actividad', cloze: '✏️ Actividad', gen: '🎲 Práctica', tt: '📊 Actividad', abaco: '🧮 Actividad', write: '📝 Actividad', practica: '🏁 Práctica final', hoja: '🏁 Actividad de evaluación' };
@@ -179,14 +188,15 @@ const PAGE = {
       manual: true, practice: true,
       mount(root, done, saved) { const boxes = $$('.stp input', root); const upd = () => { const n = boxes.filter((b) => b.checked).length; $('.pgs i', root).style.width = (n / boxes.length * 100) + '%'; $('.pgl', root).textContent = `${n} de ${boxes.length} pasos hechos`; boxes.forEach((b) => b.closest('.stp').classList.toggle('on', b.checked)); return n; };
         (saved?.c || []).forEach((v, i) => { if (boxes[i]) boxes[i].checked = !!v; }); upd();
-        boxes.forEach((b) => b.addEventListener('change', () => { const n = upd(); done({ n, tot: boxes.length, c: boxes.map((x) => x.checked) }); })); },
+        boxes.forEach((b) => b.addEventListener('change', () => { const n = upd(); done({ n, tot: boxes.length, c: boxes.map((x) => x.checked) }); }));
+        if (ctx.unit) linkTarea(ctx.unit, $('.ir-tarea', root)); },
     };
     return `${head(p)}${p.intro ? `<p class="lp">${rich(p.intro)}</p>` : ''}${p.mat ? `<div class="co co-ana"><div class="co-l">🧰 Material</div><p>${rich(p.mat)}</p></div>` : ''}${p.ejemplo ? `<div class="co co-ex"><div class="co-l">📌 Ejemplo para que veas cómo (hazlo parecido con lo tuyo)</div><p>${rich(p.ejemplo)}</p></div>` : ''}
       <div class="pgs"><i></i></div><div class="muted small pgl"></div>
       ${p.steps.map((s, i) => `<label class="stp"><input type="checkbox"><span><b>Paso ${i + 1}.</b> ${rich(s)}</span></label>`).join('')}
       ${p.deliver ? `<div class="co co-def"><div class="co-l">📤 Qué entregar</div><p>${rich(p.deliver)}</p></div>` : ''}
       ${p.rubric ? `<details class="rub"><summary>📋 Ver rúbrica (cómo te van a calificar)</summary><table><thead><tr><th>Criterio</th><th>Bueno</th><th>Suficiente</th><th>Insuficiente</th></tr></thead><tbody>${p.rubric.map((r) => `<tr>${r.map((c) => `<td>${rich(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></details>` : ''}
-      <p class="center" style="margin-top:14px"><a class="btn big" href="#/tareas">📥 Ir a TAREAS para entregar</a></p>`;
+      <p class="center" style="margin-top:14px"><a class="btn big ir-tarea" href="#/tareas">📥 Subir mi evidencia (PDF, Word o foto)</a></p>`;
   },
 };
 
@@ -249,7 +259,7 @@ export async function moduloView(el, { profile, param }) {
   };
 
   function draw() {
-    const stage = $('#stage', el); const p = pages[i]; const ctx = { mounts: [], act: null, profile, preview }; curSecs = 0;
+    const stage = $('#stage', el); const p = pages[i]; const ctx = { mounts: [], act: null, profile, preview, unit: mod.unit }; curSecs = 0;
     window.scrollTo(0, 0);
     $('#howslot', el).innerHTML = p.type === 'intro' ? '' : howBox(p);
     if (p.type === 'intro') {
