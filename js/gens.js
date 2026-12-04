@@ -124,20 +124,21 @@ G.reglaTres = () => { const u = rnd(5, 20); const a = rnd(2, 5), b = a + rnd(1, 
   return { q: `<b>${a}</b> cuadernos cuestan <b>$${a * u}</b>. ¿Cuánto cuestan <b>${b}</b> cuadernos?`, mode: 'n', ans: b * u, e: `Primero 1 cuaderno: ${a * u} ÷ ${a} = $${u}. Luego ${b} cuadernos: ${b} × ${u} = $${b * u}.` }; };
 
 // ---------- 1.5 potencias y raíces ----------
-G.potencia = () => { const neg = Math.random() < .3; const b = neg ? -rnd(2, 5) : rnd(2, 9); const e = neg ? rnd(2, 4) : rnd(2, b > 5 ? 3 : 5); const val = b ** e;
-  return { q: `Calcula: <b>${b < 0 ? `(${num(b)})` : b}<sup>${e}</sup></b>`, mode: 'n', ans: val, e: `${Array(e).fill(b < 0 ? `(${num(b)})` : b).join(' × ')} = ${num(val)}.` }; };
-G.negativo = () => { const a = rnd(2, 5), n = rnd(1, 3);
-  if (Math.random() < .5) return { q: `Calcula: <b>${a}<sup>−${n}</sup></b> <span class="muted small">(a/b)</span>`, mode: 'fs', ans: [1, a ** n], e: `a<sup>−n</sup> = 1 ÷ a<sup>n</sup> = 1/${a ** n}.` };
-  return { q: `Calcula: <b>(${fr(1, a)})<sup>−${n}</sup></b>`, mode: 'n', ans: a ** n, e: `El exponente negativo invierte la base: ${a}<sup>${n}</sup> = ${a ** n}.` }; };
-G.raiz = () => { if (Math.random() < .8) { const n = rnd(2, 20); return { q: `Calcula: <b>√${n * n}</b>`, mode: 'n', ans: n, e: `${n} × ${n} = ${n * n}.` }; }
-  const [a, b] = pick([[1, 4], [1, 9], [4, 9], [9, 16], [25, 36], [1, 25]]); return { q: `Calcula: <b>√(${fr(a, b)})</b> <span class="muted small">(a/b)</span>`, mode: 'fs', ans: [Math.sqrt(a), Math.sqrt(b)], e: `Raíz del numerador entre raíz del denominador.` }; };
-G.reglasExp = () => { const b = rnd(2, 9); const t = rnd(0, 2);
-  if (t === 0) { const m = rnd(2, 7), n = rnd(2, 7); return { q: `${b}<sup>${m}</sup> × ${b}<sup>${n}</sup> = ${b}<sup>?</sup>`, mode: 'n', ans: m + n, e: `Misma base: se suman los exponentes, ${m} + ${n} = ${m + n}.` }; }
-  if (t === 1) { const n = rnd(2, 5), m = n + rnd(1, 5); return { q: `${b}<sup>${m}</sup> ÷ ${b}<sup>${n}</sup> = ${b}<sup>?</sup>`, mode: 'n', ans: m - n, e: `Misma base: se restan los exponentes, ${m} − ${n} = ${m - n}.` }; }
-  const m = rnd(2, 5), n = rnd(2, 4); return { q: `(${b}<sup>${m}</sup>)<sup>${n}</sup> = ${b}<sup>?</sup>`, mode: 'n', ans: m * n, e: `Potencia de potencia: se multiplican los exponentes, ${m} × ${n} = ${m * n}.` }; };
-G.entre = () => { let n; do { n = rnd(2, 150); } while (Math.sqrt(n) % 1 === 0); const k = Math.floor(Math.sqrt(n));
+G.potencia = () => { const neg = Math.random() < .25; const b = neg ? -rnd(2, 3) : rnd(2, 6); const e = neg ? rnd(2, 3) : rnd(2, b > 4 ? 2 : b > 3 ? 3 : 4); const val = b ** e;
+  const f = b < 0 ? `(${num(b)})` : String(b); let acc = b; const pasos = [];
+  for (let i = 2; i <= e; i++) { pasos.push(`${num(acc)} × ${f} = ${num(acc * b)}`); acc *= b; }
+  return { q: `Calcula: <b>${f}<sup>${e}</sup></b> <span class="muted small">(multiplica ${f} ${e} veces)</span>`, mode: 'n', ans: val,
+    e: `Escribe ${f} ${e} veces y multiplica poco a poco: ${pasos.join(' → ')}.${b < 0 ? (e % 2 ? ' Hay un número impar de signos menos: queda negativo.' : ' Menos por menos da más: queda positivo.') : ''}` }; };
+G.negativo = () => { const a = pick([2, 2, 3, 10]), n = a === 10 ? rnd(1, 2) : rnd(1, 3);
+  return { q: `Calcula: <b>${a}<sup>−${n}</sup></b> <span class="muted small">(escribe la fracción así: 1/8)</span>`, mode: 'fs', ans: [1, a ** n],
+    e: `El menos arriba lo vuelve fracción: 1 entre ${a}<sup>${n}</sup>. Y ${a}<sup>${n}</sup> = ${Array(n).fill(a).join(' × ')} = ${a ** n}. Queda 1/${a ** n}.` }; };
+G.raiz = () => { const n = rnd(1, 12); return { q: `Calcula: <b>√${n * n}</b> <span class="muted small">(¿qué número por sí mismo da ${n * n}?)</span>`, mode: 'n', ans: n, e: `${n} × ${n} = ${n * n}, así que √${n * n} = ${n}.` }; };
+G.reglasExp = () => { const b = rnd(2, 9); const t = rnd(0, 1);
+  if (t === 0) { const m = rnd(2, 5), n = rnd(2, 5); return { q: `${b}<sup>${m}</sup> × ${b}<sup>${n}</sup> = ${b}<sup>?</sup>`, mode: 'n', ans: m + n, e: `Al multiplicar con el mismo número abajo, los de arriba se <b>suman</b>: ${m} + ${n} = ${m + n}.` }; }
+  const n = rnd(2, 4), m = n + rnd(1, 4); return { q: `${b}<sup>${m}</sup> ÷ ${b}<sup>${n}</sup> = ${b}<sup>?</sup>`, mode: 'n', ans: m - n, e: `Al dividir con el mismo número abajo, los de arriba se <b>restan</b>: ${m} − ${n} = ${m - n}.` }; };
+G.entre = () => { let n; do { n = rnd(2, 99); } while (Math.sqrt(n) % 1 === 0); const k = Math.floor(Math.sqrt(n));
   const opts = shuffle([`${k} y ${k + 1}`, `${k - 1} y ${k}`, `${k + 1} y ${k + 2}`, `${k + 2} y ${k + 3}`].filter((s) => !/^-|^0 /.test(s)));
-  return { q: `¿Entre qué enteros consecutivos está <b>√${n}</b>?`, mode: 'sel', opts, ans: `${k} y ${k + 1}`, e: `${k}² = ${k * k} y ${(k + 1) ** 2} = ${(k + 1) ** 2}; ${n} queda en medio.` }; };
+  return { q: `¿Entre qué números está <b>√${n}</b>? <span class="muted small">(busca en la tabla: 1, 4, 9, 16, 25, 36, 49, 64, 81)</span>`, mode: 'sel', opts, ans: `${k} y ${k + 1}`, e: `${k} × ${k} = ${k * k} y ${k + 1} × ${k + 1} = ${(k + 1) ** 2}. Como ${n} queda en medio, √${n} está entre ${k} y ${k + 1}.` }; };
 
 // ---------- 1.6 medición ----------
 const clean = (x) => Math.round(x * 1e6) / 1e6;
@@ -149,20 +150,20 @@ G.rapidez = () => { const k = pick([18, 36, 54, 72, 90, 108, 126]); const toMs =
   return toMs ? { q: `Convierte <b>${k} km/h</b> a <b>m/s</b>.`, mode: 'n', ans: k / 3.6, e: `${k} × 1 000 ÷ 3 600 = ${k / 3.6} m/s.` }
     : { q: `Convierte <b>${k / 3.6} m/s</b> a <b>km/h</b>.`, mode: 'n', ans: k, e: `${k / 3.6} × 3 600 ÷ 1 000 = ${k} km/h.` }; };
 G.temperatura = () => { const k = rnd(-3, 16); const c = 5 * k, f = 32 + 9 * k;
-  return { q: `Convierte <b>${num(f)} °F</b> a <b>°C</b>.`, mode: 'n', ans: c, e: `(${num(f)} − 32) × 5/9 = ${num(c)} °C.` }; };
-G.cientifica = () => { const m = pick([1.2, 2.5, 3, 4.5, 5.6, 6.02, 7, 8.1, 9.4]); const e = pick([-7, -5, -4, -3, 3, 4, 5, 6, 8, 9]); const val = clean(m * 10 ** e);
+  return { q: `Convierte <b>${num(f)} °F</b> a <b>°C</b>. <span class="muted small">(resta 32, por 5, entre 9)</span>`, mode: 'n', ans: c, e: `Resta 32: ${num(f)} − 32 = ${num(f - 32)}. Por 5: ${num((f - 32) * 5)}. Entre 9: ${num(c)} °C.` }; };
+G.cientifica = () => { const m = pick([2, 3, 4, 5, 7, 1.5, 2.5, 4.5]); const e = pick([-4, -3, -2, 3, 4, 5, 6, 8]); const val = clean(m * 10 ** e);
   const dec = e < 0 ? val.toFixed(Math.max(0, -e + String(m).replace('.', '').length - 1)) : String(Math.round(val)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  return Math.random() < .65 ? { q: `Escribe en <b>notación científica</b>: <b>${dec}</b> <span class="muted small">(ej.: 4.5x10^3)</span>`, mode: 'sci', ans: [m, e], e: `${dec} = ${sci(m, e)}.` }
-    : { q: `Escribe en forma decimal: <b>${sci(m, e)}</b>`, mode: 'n', ans: val, e: `Mueve el punto ${Math.abs(e)} lugares a la ${e > 0 ? 'derecha' : 'izquierda'}: ${dec}.` }; };
+  return Math.random() < .65 ? { q: `Escribe en <b>notación científica</b>: <b>${dec}</b> <span class="muted small">(escríbelo así: 4.5x10^3)</span>`, mode: 'sci', ans: [m, e], e: `Pon el punto después del primer número: ${num(m)}. El punto dio ${Math.abs(e)} saltos${e < 0 ? ' y el número es chiquito, así que lleva menos' : ''}: ${sci(m, e)}.` }
+    : { q: `Escribe el número completo: <b>${sci(m, e)}</b>`, mode: 'n', ans: val, e: `Mueve el punto ${Math.abs(e)} lugares a la ${e > 0 ? 'derecha (agrega ceros)' : 'izquierda'}: ${dec}.` }; };
 G.escala = () => { const N = pick([25000, 50000, 100000]); const cm = pick([2, 4, 5, 8, 10, 20]); const km = cm * N / 100000;
   return { q: `En un mapa con escala <b>1 : ${N.toLocaleString('es-MX')}</b>, <b>${cm} cm</b> son cuántos <b>km</b> en la realidad?`, mode: 'n', ans: km, e: `${cm} × ${N} = ${cm * N} cm = ${km} km.` }; };
 G.densidad = () => { const V = pick([50, 100, 200, 250, 500]); const d = pick([0.8, 1, 2.5, 2.7, 7.8, 0.5]); const m = clean(V * d);
   return { q: `Un objeto de <b>${num(m)} g</b> ocupa <b>${V} cm³</b>. ¿Cuál es su densidad (g/cm³)?`, mode: 'n', ans: d, e: `Densidad = masa ÷ volumen = ${num(m)} ÷ ${V} = ${num(d)} g/cm³.` }; };
 G.imperial = () => { const t = rnd(0, 3);
   if (t === 0) { const i = pick([10, 20, 40, 50, 100]); return { q: `1 pulgada = 2.54 cm. ¿Cuántos <b>cm</b> son <b>${i} pulgadas</b>?`, mode: 'n', ans: clean(i * 2.54), tol: .01, e: `${i} × 2.54 = ${clean(i * 2.54)} cm.` }; }
-  if (t === 1) { const mi = pick([10, 20, 50, 100]); return { q: `1 milla ≈ 1.609 km. ¿Cuántos <b>km</b> son <b>${mi} millas</b>? <span class="muted small">(redondea a décimas)</span>`, mode: 'n', ans: clean(mi * 1.609), tol: .1, e: `${mi} × 1.609 ≈ ${clean(mi * 1.609)} km.` }; }
-  if (t === 2) { const g = pick([2, 5, 10, 20]); return { q: `1 galón ≈ 3.785 L. ¿Cuántos <b>litros</b> son <b>${g} galones</b>? <span class="muted small">(redondea a décimas)</span>`, mode: 'n', ans: clean(g * 3.785), tol: .1, e: `${g} × 3.785 ≈ ${clean(g * 3.785)} L.` }; }
-  const lb = pick([10, 20, 50, 100, 150]); return { q: `1 libra ≈ 0.454 kg. ¿Cuántos <b>kg</b> son <b>${lb} libras</b>? <span class="muted small">(redondea a décimas)</span>`, mode: 'n', ans: clean(lb * 0.454), tol: .1, e: `${lb} × 0.454 ≈ ${clean(lb * 0.454)} kg.` }; };
+  if (t === 1) { const mi = pick([10, 20, 50, 100, 200]); return { q: `1 milla ≈ 1.6 km. ¿Cuántos <b>km</b> son <b>${mi} millas</b>?`, mode: 'n', ans: clean(mi * 1.6), tol: .01, e: `${mi} × 1.6 = ${clean(mi * 1.6)} km (${mi} × 1 = ${mi}, más ${mi} × 0.6 = ${clean(mi * .6)}).` }; }
+  if (t === 2) { const g = pick([2, 5, 10, 20]); return { q: `1 galón ≈ 3.8 litros. ¿Cuántos <b>litros</b> son <b>${g} galones</b>?`, mode: 'n', ans: clean(g * 3.8), tol: .01, e: `${g} × 3.8 = ${clean(g * 3.8)} litros.` }; }
+  const lb = pick([10, 20, 40, 100]); return { q: `1 libra ≈ 0.45 kg. ¿Cuántos <b>kg</b> son <b>${lb} libras</b>?`, mode: 'n', ans: clean(lb * 0.45), tol: .01, e: `${lb} × 0.45 = ${clean(lb * 0.45)} kg.` }; };
 
 // ---------- 1.7 cálculos combinados ----------
 const TPL = [

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raíz cuadrada: el lado del cuadrado</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Kalam:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="anim.css">
+<style>.zona{position:relative;width:260px;height:230px}
+.cu{position:absolute;width:58px;height:58px;border-radius:6px;background:#3b82f6;border:2px solid #fff;transition:left .8s,top .8s,background .4s}
+.cu.lado{background:#f39c12}.cuenta{font-size:24px;min-height:40px}</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🟦 <span>La raíz cuadrada de 9</span></h1>
+  <div class="pasos" id="pasos"></div>
+  <div class="escena"><div class="zona" id="zona"></div><div class="cuenta" id="cuenta"></div></div>
+  <div class="texto" id="texto"></div>
+  <div class="controles" id="controles"></div>
+</div>
+<script src="anim.js"></script>
+<script>
+const Z=A.$('zona'),K=A.$('cuenta'),Q=[];
+const suelto=[[10,20],[150,5],[80,90],[190,120],[20,160],[120,170],[200,40],[60,10],[140,80]];
+for(let i=0;i<9;i++){const d=document.createElement('div');d.className='cu';Z.appendChild(d);Q.push(d)}
+const pon=(orden)=>Q.forEach((q,i)=>{const [x,y]=orden?[40+(i%3)*60,20+Math.floor(i/3)*60]:suelto[i];q.style.left=x+'px';q.style.top=y+'px'});
+A.iniciar([
+ {n:'9 cuadritos',t:'Tengo <u>9 cuadritos</u> de azulejo.',s:'Quiero formar un cuadrado con todos',d:3000},
+ {n:'Acomodar',t:'Los acomodo en un <u>cuadrado</u>.',s:'Mismo número de filas que de columnas',d:3500},
+ {n:'El lado',t:'Cuento un lado: <u>3</u> cuadritos.',s:'3 filas de 3: 3 × 3 = 9',d:3500},
+ {n:'Resultado',t:'<span style="color:#1f3a93">√9 = 3</span> 🎉',s:'La raíz cuadrada pregunta: <b>¿qué número por sí mismo da 9?</b> → 3, porque 3 × 3 = 9'},
+],(n)=>{pon(n>=1);Q.forEach((q,i)=>q.classList.toggle('lado',n>=2&&i<3));
+  K.innerHTML=['Área = <b>9</b> cuadritos','Un cuadrado de 9','Lado = <b>3</b> · 3 × 3 = 9','<b class="grande">√9 = 3</b>'][n];A.pop(K)});
+</script>
+</body>
+</html>

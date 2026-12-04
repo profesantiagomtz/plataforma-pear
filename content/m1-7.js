@@ -1,4 +1,4 @@
-import { lesson, def, ex, ana, warn, it, p, md, img, flow, tiles, tbl, steps, words, vis, alt, viz, match, mc, order, cloze, gen, guia, write, practica } from '../js/mk.js';
+import { anim, lesson, def, ex, ana, warn, it, p, md, img, flow, tiles, tbl, steps, words, vis, alt, viz, match, mc, order, cloze, gen, guia, write, hoja } from '../js/mk.js';
 
 export default {
   id: 'm1-7', unit: '1.7', title: 'Cálculos combinados con números reales', sub: 'Qué se hace primero cuando una cuenta tiene muchas operaciones', minutes: 150, weight: 30,
@@ -13,6 +13,7 @@ export default {
       words([['Operación combinada', 'una cuenta que tiene varias operaciones (sumas, multiplicaciones, etc.) juntas'], ['Jerarquía', 'el orden de importancia: qué se hace primero']]),
       flow([['🧮', 'Cuenta: 8 + 4 × 3'], ['😕', 'Hay dos formas|de hacerla'], ['📜', 'Se acordó un|orden'], ['✅', 'Un solo|resultado: 20']], 'Del problema al acuerdo'),
       def('El problema', '¿Cuánto es **8 + 4 × 3**? Si sumas primero: 12 × 3 = **36**. Si multiplicas primero: 8 + 12 = **20**. ¡Dos respuestas distintas!'),
+      anim('assets/anim/jerarquia-orden.html', '🧮 Mira cuál es la buena: aprieta el botón azul **Siguiente paso**'),
       p('Para que **todas las personas y todas las calculadoras** den **el mismo resultado**, se acordó un orden. Ese orden se llama **jerarquía de operaciones**.'),
       ana('Es como las reglas de tránsito 🚦: sin un acuerdo común, cada quien pasaría cuando quisiera y habría choques. La jerarquía evita «choques» en las cuentas.'),
     ], 'La jerarquía evita que una cuenta tenga dos respuestas.', 'Por qué un orden'),
@@ -55,6 +56,7 @@ export default {
     lesson('Paréntesis, corchetes y llaves', 'Resuelve de adentro hacia afuera', [
       words([['Agrupación', 'los símbolos que encierran una parte de la cuenta para decir «esto va primero»'], ['Anidados', 'unos dentro de otros, como las muñecas rusas']]),
       def('De adentro hacia afuera', 'Primero lo **más interno** ( ), luego los corchetes [ ], al final las llaves { }.'),
+      anim('assets/anim/agrupaciones.html', '🧅 Paso a paso: aprieta el botón azul **Siguiente paso**'),
       ana('Es como pelar una **cebolla** 🧅: empiezas por la **capa de afuera** al revés: para llegar al centro quitas capas, pero para **resolver** la cuenta empiezas por el **centro** (lo más interno) y sales hacia afuera.', 'Piénsalo así'),
       steps('2 × {3 + [10 − (4 − 1)] ÷ 7}', ['Lo más interno: **(4 − 1) = 3** → 2 × {3 + [10 − 3] ÷ 7}.', 'Corchetes: **[10 − 3] = 7** → 2 × {3 + 7 ÷ 7}.', 'Dentro de las llaves va primero la **división**: **7 ÷ 7 = 1** → 2 × {3 + 1}.', 'Llaves: **{3 + 1} = 4** → 2 × 4.', 'Resultado: **8**.']),
       warn('Ojo: **√(9 + 16)** no es √9 + √16. Primero se suma dentro de la raíz: √25 = **5** (y no 3 + 4 = 7). La raíz también «agrupa».', 'La raíz también agrupa'),
@@ -71,7 +73,7 @@ export default {
     gen('Ahora tú solo: cuentas con potencias y raíces', 'Después de revisar, «Ver respuestas» muestra el paso a paso', 'jerarquia', 5, 'Tú solo: nivel medio'),
 
     lesson('Con números negativos', 'La resta como suma del opuesto', [
-      def('Recuerda', '**a − b = a + (−b)**. Restar un número es **sumar su opuesto**. Y un **menos delante de un negativo** se vuelve **más**.'),
+      def('Recuerda', 'Restar es como **sumar el mismo número con signo menos**: 5 − 9 = 5 + (−9). Y un **menos delante de un negativo** se vuelve **más**: 5 − (−3) = 5 + 3.'),
       tbl(['Cuenta', 'Se convierte en', 'Resultado'], [['5 − 9', '5 + (−9)', '−4'], ['5 − (−3)', '5 + 3', '8'], ['−7 − (−2 + 5)', '−7 − 3', '−10'], ['(−3)² − 2 × (−4)', '9 + 8', '17']]),
       steps('(−3)² − 2 × (−4) + √16 ÷ (−2)', ['**Potencias y raíces** primero: (−3)² = **9** y √16 = **4**.', 'Queda: 9 − 2 × (−4) + 4 ÷ (−2).', '**× y ÷** de izquierda a derecha: 2 × (−4) = **−8** y 4 ÷ (−2) = **−2**.', 'Queda: 9 − (−8) + (−2) = 9 + 8 − 2.', 'Resultado: **15**.']),
     ], 'Un menos delante de un negativo se vuelve más.', 'Con negativos'),
@@ -95,6 +97,7 @@ export default {
 
     lesson('Cuentas de la vida real: el mercado', 'Compras, descuentos y cambio', [
       def('Una sola cuenta', 'Muchos problemas de compras se pueden escribir como **una sola operación combinada** y resolverse con la jerarquía.'),
+      anim('assets/anim/mercado-cuenta.html', '🛒 Una compra con descuento: aprieta el botón azul **Siguiente paso**'),
       steps('Compras 3 kg de tomate a $22 y 2.5 kg de cebolla a $18, con 10 % de descuento. Pagas con $200', ['Escribe la cuenta: **200 − (3 × 22 + 2.5 × 18) × 0.90**.', 'Dentro del paréntesis, primero las **multiplicaciones**: 3 × 22 = **66** y 2.5 × 18 = **45**.', 'Suma: 66 + 45 = **111**.', 'Descuento: 111 × 0.90 = **99.90** (pagas el 90 %).', 'Cambio: 200 − 99.90 = **$100.10**.']),
     ], 'Escribir la cuenta completa es la mitad del problema.', 'Compras reales'),
 
@@ -104,17 +107,12 @@ export default {
     write('Tu propio reto', 'Una cuenta combinada de tu vida diaria', 'Inventa un problema de compras o gastos de tu vida diaria que necesite **una operación combinada** (con paréntesis o descuento). Escribe la cuenta y el resultado.', [['Incluye números', '\\d'], ['Usa paréntesis o signos de operación', '\\(|\\)|x|\\*|\\+|-|÷|/'], ['Da un resultado', 'resultado|total|pago|paga|cambio|queda|son|=']], 3, 'Ejemplo: 3 refrescos de $18 y 2 tortas de $35 con $20 de descuento.', 'Tú solo: tu reto'),
 
     lesson('Resumen del módulo', 'Lo más importante', [
-      md('1. **Agrupaciones** ( ) [ ] { } de adentro hacia afuera.\n2. **Potencias y raíces.**\n3. **× y ÷** de izquierda a derecha.\n4. **+ y −** de izquierda a derecha.\n\n- «Papá Pide Muchas Sopas».\n- **a − b = a + (−b)** · (−3)² = 9 pero −3² = −9 · √(a + b) no es √a + √b.\n- Escribe **toda la cuenta** y reescribe en cada paso lo que no cambió.'),
-    ], 'Ya puedes crear tu reto matemático.', 'Resumen'),
+      md('1. **Agrupaciones** ( ) [ ] { } de adentro hacia afuera.\n2. **Potencias y raíces.**\n3. **× y ÷** de izquierda a derecha.\n4. **+ y −** de izquierda a derecha.\n\n- «Papá Pide Muchas Sopas».\n- Un menos delante de un negativo se vuelve más: 5 − (−3) = 8.\n- (−3)² = 9, pero −3² = −9 (sin paréntesis solo el 3 se eleva).\n- Escribe **toda la cuenta** y reescribe en cada paso lo que no cambió.'),
+    ], 'Ya puedes hacer tu actividad de evaluación.', 'Resumen'),
 
-    practica({
-      t: 'Reto matemático: mercado comunitario', sub: 'Tu evidencia: vale el 30 % del curso (la más importante)',
-      intro: 'Vas a **inventar un reto matemático** para que otros equipos planeen las compras de un evento del barrio sin pasarse del presupuesto.',
-      mat: 'Hojas o cuaderno, calculadora y colores; puede hacerse en un documento o presentación digital.',
-      ejemplo: '**Evento:** kermés de la escuela 🎪 para **40 personas**. **Presupuesto:** $1 200.<br>**Pregunta 1:** Cada persona toma 2 refrescos de $18. ¿Cuánto cuestan en total? → 40 × 2 × 18 = **$1 440**. <br>**Pregunta 2:** Con un descuento del 15 % por mayoreo, ¿cuánto pagan? → 1 440 × 0.85 = **$1 224**.<br>**Pregunta 3:** ¿Se pasan del presupuesto? → 1 224 − 1 200 = **$24 de más**. Recomendamos comprar menos refrescos.',
-      steps: ['**Define el evento** (kermés, posada, comida escolar, fiesta del barrio), cuántas personas son y el **presupuesto máximo**.', 'Haz la **lista de productos** del mercado (mínimo 8) con su precio por kilo, litro o pieza. Incluye algunas ofertas o descuentos.', 'Escribe **al menos 6 preguntas encadenadas** (el resultado de una sirve para la siguiente) que pidan: operaciones combinadas con agrupaciones, fracciones o decimales, al menos un porcentaje, una potencia o raíz (por ejemplo, el lado de una mesa cuadrada) y una conversión de unidades (g ↔ kg).', 'Agrega una pregunta final: «¿alcanza el presupuesto? ¿cuánto sobra o falta?».', 'Escribe el **solucionario** con cada paso y el resultado correcto (usa la jerarquía).', '**Intercambia** tu reto con otro equipo, resuélvanlo y comparen resultados; corrijan lo que haga falta.', 'Entrega la versión final con una **conclusión**: ¿qué decisión de compra recomiendan y por qué?'],
-      deliver: 'Tu reto + el solucionario + tus conclusiones (PDF, documento o fotos).',
-      rubric: [['Diseño del reto', 'Situación real, 6 o más preguntas encadenadas', 'Faltan elementos', 'Preguntas sueltas'], ['Operaciones combinadas', 'Usa la jerarquía, agrupaciones, potencias o raíces bien', 'Algunos errores', 'Muchos errores'], ['Solucionario', 'Pasos completos y resultado correcto', 'Incompleto', 'No hay o es incorrecto'], ['Decisión y conclusiones', 'Fundamentada con cuentas', 'General', 'Sin sustento']],
+    hoja({
+      t: 'La kermés: compras con presupuesto', sub: 'Tu evidencia: vale el 30 % del curso (la más importante)', unit: '1.7',
+      intro: 'Vas a organizar las compras de una <b>kermés</b> 🎪 sin pasarte del dinero que tienen, usando el orden de las operaciones. Hazla <b>aquí</b> y también <b>cópiala en tu cuaderno</b>.',
     }),
   ],
 };

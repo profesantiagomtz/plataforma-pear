@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>De Fahrenheit a Celsius</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Kalam:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="anim.css">
+<style>.fila2{display:flex;gap:24px;align-items:center;justify-content:center;flex-wrap:wrap}
+.term{position:relative;width:34px;height:200px;border:3px solid #1f3a93;border-radius:17px;background:#fff;overflow:hidden}
+.term i{position:absolute;bottom:0;left:0;right:0;background:#d64541;transition:height .8s}
+.cad{font-size:24px;text-align:left;min-width:230px}.cad p{margin:6px 0;opacity:.2;transition:opacity .4s}.cad p.on{opacity:1}</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🌡️ <span>95 °F a °C</span></h1>
+  <div class="pasos" id="pasos"></div>
+  <div class="escena"><div class="fila2"><div class="term"><i id="liq"></i></div><div class="cad" id="cad">
+    <p>🇺🇸 <b>95 °F</b></p><p>− 32 → <b>63</b></p><p>× 5 → <b>315</b></p><p>÷ 9 → <b style="color:#1f3a93">35 °C</b> 🇲🇽</p></div></div></div>
+  <div class="texto" id="texto"></div>
+  <div class="controles" id="controles"></div>
+</div>
+<script src="anim.js"></script>
+<script>
+const P=[...A.$('cad').children];
+A.iniciar([
+ {n:'°F',t:'En Estados Unidos el clima dice <u>95 °F</u>.',s:'¿Eso es frío o calor? Pásalo a °C en 3 pasos',d:3500},
+ {n:'Resta 32',t:'Paso 1: <u>resta 32</u>.',s:'95 − 32 = 63',d:3500},
+ {n:'× 5',t:'Paso 2: <u>multiplica por 5</u>.',s:'63 × 5 = 315',d:3500},
+ {n:'÷ 9',t:'Paso 3: <u>divide entre 9</u>.',s:'315 ÷ 9 = 35',d:3500},
+ {n:'Resultado',t:'<span style="color:#1f3a93">95 °F = 35 °C</span> ¡Hace calor! ☀️',s:'Siempre: <b>resta 32, por 5, entre 9</b>'},
+],(n,animar)=>{P.forEach((p,i)=>{p.classList.toggle('on',i<=Math.min(n,3));if(animar&&i==n)A.pop(p)});A.$('liq').style.height=(n==4?78:72)+'%'});
+</script>
+</body>
+</html>
