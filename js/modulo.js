@@ -196,7 +196,7 @@ const PAGE = {
       ${p.steps.map((s, i) => `<label class="stp"><input type="checkbox"><span><b>Paso ${i + 1}.</b> ${rich(s)}</span></label>`).join('')}
       ${p.deliver ? `<div class="co co-def"><div class="co-l">📤 Qué entregar</div><p>${rich(p.deliver)}</p></div>` : ''}
       ${p.rubric ? `<details class="rub"><summary>📋 Ver rúbrica (cómo te van a calificar)</summary><table><thead><tr><th>Criterio</th><th>Bueno</th><th>Suficiente</th><th>Insuficiente</th></tr></thead><tbody>${p.rubric.map((r) => `<tr>${r.map((c) => `<td>${rich(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></details>` : ''}
-      <p class="center" style="margin-top:14px"><a class="btn big ir-tarea" href="#/tareas">📥 Subir mi evidencia (PDF, Word o foto)</a></p>`;
+      <p class="center" style="margin-top:14px"><a class="btn big ir-tarea" href="#/tareas">📥 Subir mi evidencia (PDF, Word o fotos)</a></p>`;
   },
 };
 
