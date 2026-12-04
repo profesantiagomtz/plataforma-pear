@@ -5,6 +5,7 @@ import { OCULTOS } from './config.js';
 import { ediemsView } from './ediems.js';
 import { datosView } from './datos.js';
 import { logEvent } from './live.js';
+import { fotosAPdf } from './fotospdf.js';
 
 const empty = (t) => `<div class="empty">${esc(t)}</div>`;
 // Tareas de propósitos bloqueados (OCULTOS): no se muestran al alumno; sus calificaciones guardadas no cambian.
@@ -125,22 +126,34 @@ async function tareaDetalle(el, profile, id) {
     ${s ? `<p class="muted small">Entregado: ${fmtDateTime(s.submitted_at)}</p>${s.file_path ? '<div class="msg ok">✅ Tu profe sí recibió tu archivo o foto.</div>' : s.link_url ? '<div class="msg ok">✅ Tu profe recibió tu enlace.</div>' : `<div class="msg err">⚠️ Tu entrega <b>NO tiene archivo ni foto</b>. Tu profe solo ve lo que escribiste.${locked ? '' : ' Si querías mandar tu evidencia: toca <b>«Archivo o foto»</b>, elige tu foto y presiona el botón azul <b>«Actualizar entrega»</b>.'}</div>`}` : ''}
     <form id="f"><label for="b">Respuesta o comentarios</label><textarea id="b" ${locked ? 'disabled' : ''}>${esc(s?.body)}</textarea>
     <label for="l">Enlace (Drive, video, etc.)</label><input id="l" type="url" placeholder="https://" value="${esc(s?.link_url)}" ${locked ? 'disabled' : ''}>
-    <label for="fi">Archivo o foto de tu evidencia (obligatorio, máx. 25 MB)</label><input id="fi" type="file" accept="image/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,video/*" ${locked ? 'disabled' : ''}><div id="fn" class="small"></div>
+    <label for="fi">Archivo o fotos de tu evidencia (obligatorio)</label><p class="muted small" style="margin:0 0 6px">📸 ¿Lo hiciste en tu cuaderno? Puedes elegir <b>varias fotos a la vez</b> (mantén presionada una foto y marca las demás). Se juntan solas en un PDF.<br>📄 O elige <b>un solo</b> archivo PDF o Word.</p><input id="fi" type="file" multiple accept="image/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,video/*" ${locked ? 'disabled' : ''}><div id="fn" class="small"></div>
     ${s?.file_path ? `<p class="small"><button type="button" class="linkbtn" id="vf">Ver archivo enviado</button></p>` : ''}
     <div id="m"></div>${locked ? '<p class="muted small">Ya fue calificada; no se puede modificar.</p>' : `<button class="btn block">${s ? 'Actualizar entrega' : 'Enviar entrega'}</button>`}</form></div>`;
   $('#vf', el)?.addEventListener('click', (e) => run(e.target, async () => window.open(await signedUrl('submissions', s.file_path), '_blank', 'noopener')));
   const msg = (t, k = 'err') => { $('#m', el).innerHTML = t ? `<div class="msg ${k}">${t}</div>` : ''; };
   const MAX = 25 * 1024 * 1024;
-  $('#fi', el).onchange = () => { const f = $('#fi', el).files[0]; msg('');
-    $('#fn', el).innerHTML = f ? `📎 Elegiste: <b>${esc(f.name)}</b> (${(f.size / 1024 / 1024).toFixed(1)} MB)` : '';
-    if (f && f.size > MAX) msg('⚠️ Ese archivo pesa más de 25 MB y <b>no se puede enviar</b>. Toma una foto más pequeña o sube el archivo a Drive y pega el enlace arriba.'); };
+  const esFoto = (f) => f.type.startsWith('image/') || /\.(jpe?g|png|heic|heif|webp|gif|bmp)$/i.test(f.name);
+  // Revisa lo que eligió: varias fotos (se juntan en PDF) o un solo archivo.
+  const revisar = (fs) => {
+    if (fs.length > 1 && !fs.every(esFoto)) throw new Error('Si eliges varios archivos, <b>todos deben ser fotos</b>. Si tienes un PDF o Word, mándalo solo.');
+    if (fs.length > 30) throw new Error('Son demasiadas fotos (máximo 30).');
+    if (fs.length === 1 && fs[0].size > MAX) throw new Error('Ese archivo pesa más de 25 MB y <b>no se puede enviar</b>. Toma una foto más pequeña o sube el archivo a Drive y pega el enlace arriba.');
+  };
+  $('#fi', el).onchange = () => { const fs = [...$('#fi', el).files]; msg('');
+    $('#fn', el).innerHTML = fs.length > 1 ? `📎 Elegiste <b>${fs.length} fotos</b>: ${fs.map((f) => esc(f.name)).join(', ')}` : fs[0] ? `📎 Elegiste: <b>${esc(fs[0].name)}</b> (${(fs[0].size / 1024 / 1024).toFixed(1)} MB)` : '';
+    try { revisar(fs); } catch (err) { msg('⚠️ ' + err.message); } };
   $('#f', el).onsubmit = async (e) => { e.preventDefault(); const btn = $('.btn', el); if (!btn || btn.disabled) return; const label = btn.textContent; msg('');
     try {
-      const body = $('#b', el).value.trim(), link = $('#l', el).value.trim(), file = $('#fi', el).files[0];
+      const body = $('#b', el).value.trim(), link = $('#l', el).value.trim(), fs = [...$('#fi', el).files];
       if (link && !isUrl(link)) throw new Error('El enlace debe empezar con http:// o https://');
-      if (file && file.size > MAX) throw new Error('Tu archivo pesa más de 25 MB y no se puede enviar. Toma una foto más pequeña o sube el archivo a Drive y pega el enlace.');
+      revisar(fs);
+      let file = fs[0];
       if (!file && !link && !s?.file_path) throw new Error('Falta tu evidencia. Toca «Archivo o foto», elige tu foto o archivo y vuelve a presionar el botón azul.');
       btn.disabled = true;
+      if (fs.length > 1) {
+        file = await fotosAPdf(fs, `fotos-${fs.length}.pdf`, (i, n) => { btn.textContent = `Juntando foto ${i} de ${n}…`; });
+        if (file.size > MAX) throw new Error('Tus fotos juntas pesan más de 25 MB. Manda menos fotos.');
+      }
       let file_path = s?.file_path ?? null;
       if (file) { btn.textContent = 'Subiendo archivo… no cierres la página'; file_path = await uploadFile('submissions', `${profile.id}/${a.id}/${Date.now()}-${safeName(file.name)}`, file); }
       btn.textContent = 'Enviando…';
@@ -148,7 +161,7 @@ async function tareaDetalle(el, profile, id) {
       const { error } = s ? await sb.from('submissions').update(row).eq('id', s.id) : await sb.from('submissions').insert(row);
       if (error) throw error;
       logEvent('submit', null, null, { title: a.title });
-      toast(file ? 'Entrega enviada con tu archivo ✔' : 'Entrega enviada ✔', 'ok'); tareaDetalle(el, profile, id);
+      toast(fs.length > 1 ? `Entrega enviada con tus ${fs.length} fotos ✔` : file ? 'Entrega enviada con tu archivo ✔' : 'Entrega enviada ✔', 'ok'); tareaDetalle(el, profile, id);
     } catch (err) {
       msg(`❌ <b>No se envió.</b> ${esc(err.message || String(err))}`);
       btn.disabled = false; btn.textContent = label;
