@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exponente cero y negativo</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Kalam:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="anim.css">
+<style>.esc{display:flex;flex-direction:column;gap:6px;width:min(420px,90vw)}
+.fila{display:flex;align-items:center;gap:10px;opacity:.15;transition:opacity .5s}.fila.on{opacity:1}
+.fila .p{font:700 26px Kalam,cursive;color:#1f3a93;width:70px;text-align:right}
+.fila .bar{height:26px;background:#3b82f6;border-radius:6px;transition:width .6s}
+.fila .v{font-weight:700;font-size:22px}.fila.nueva .bar{background:#f39c12}</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🪜 <span>¿Y si el de arriba es 0 o negativo?</span></h1>
+  <div class="pasos" id="pasos"></div>
+  <div class="escena"><div class="esc" id="esc"></div></div>
+  <div class="texto" id="texto"></div>
+  <div class="controles" id="controles"></div>
+</div>
+<script src="anim.js"></script>
+<script>
+const F=[['2³','8',8],['2²','4',4],['2¹','2',2],['2⁰','1',1],['2⁻¹','½',.5],['2⁻²','¼',.25]];
+const E=A.$('esc'),R=F.map(([p,v,w],i)=>{const d=document.createElement('div');d.className='fila'+(i>=3?' nueva':'');d.innerHTML=`<span class="p">${p}</span><span class="bar" style="width:${w*26}px"></span><span class="v">= ${v}</span>`;E.appendChild(d);return d});
+const vis=[3,3,4,5,6];
+A.iniciar([
+ {n:'Ya sabes',t:'2³ = 8, 2² = 4, 2¹ = 2',s:'Cada vez que el de arriba <b>baja 1</b>, el resultado se parte <b>a la mitad</b>',d:4000},
+ {n:'Mitad',t:'8 → 4 → 2: siempre <u>÷ 2</u>.',s:'Sigamos la escalera hacia abajo',d:3000},
+ {n:'Cero',t:'La mitad de 2 es 1: <span style="color:#1f3a93">2⁰ = 1</span>',s:'Por eso cualquier número con 0 arriba da 1',d:4000},
+ {n:'−1',t:'La mitad de 1 es un medio: <span style="color:#1f3a93">2⁻¹ = ½</span>',s:'El menos arriba <b>no</b> hace negativo al número: lo vuelve fracción',d:4000},
+ {n:'−2',t:'La mitad de ½ es un cuarto: <span style="color:#1f3a93">2⁻² = ¼</span> 🎉',s:'Con menos arriba salen números <b>chiquitos</b>'},
+],(n,animar)=>{R.forEach((r,i)=>{const on=i<vis[n];r.classList.toggle('on',on);if(on&&animar&&i==vis[n]-1&&n>=2)A.pop(r)})});
+</script>
+</body>
+</html>

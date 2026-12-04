@@ -2,7 +2,7 @@ import { sb, esc, $, $$, run, toast, modal, confirmBox, copy, downloadCSV, parse
 import { calendarView, profileView, gradeBadge } from './shared.js';
 import { material as studentMaterial, tareasPreview } from './student.js';
 import { moduloView } from './modulo.js';
-import { sugerida, explicacion, hojaDe, pasosBien, textoHoja } from './hoja.js';
+import { sugerida, explicacion, hojaDe, pasosBien, textoHoja, pasosDe, HOJAS } from './hoja.js';
 import { ediemsView } from './ediems.js';
 import { OCULTOS } from './config.js';
 import { datosView } from './datos.js';
@@ -25,7 +25,17 @@ async function fn(action, payload) {
 // pueda subir su evidencia. Se revisa una sola vez por navegador; si el profe la oculta después, se respeta.
 const AUTO_AE = [
   { unit: '1.4', title: 'Simulación de mercado (Práctica final 1.4)', instructions: 'Sube tu reporte de la Simulación de mercado: PDF, Word (.docx) o fotos de tu cuaderno con tus tablas, cuentas, la gráfica y tus conclusiones.' },
+  ...[['1.5', 'Mi problemario de potencias y raíces'], ['1.6', 'Mi viaje a Estados Unidos'], ['1.7', 'La kermés: compras con presupuesto']].map(([unit, t]) => ({ unit, title: `${t} (Actividad de evaluación ${unit})`,
+    instructions: `Esta actividad se hace en la plataforma, dentro del Módulo interactivo del propósito ${unit} (Material → ${unit} → Módulo interactivo). Está en la última parte: «🏁 Actividad de evaluación». Rellena los 7 pasos y toca COMPROBAR en cada uno. Al terminar, tu hoja llega sola aquí. También cópiala en tu cuaderno.` })),
 ];
+// Cuando cambian los módulos, los «Apuntes» y «Ejemplos resueltos» se vuelven a sacar solos (una vez por navegador del profe).
+const NOTAS_VER = '2026-12-04';
+async function asegurarNotas() {
+  try { if (localStorage.getItem('pear-notas-ver') === NOTAS_VER) return; } catch { /* noop */ }
+  const { rebuildNotes } = await import('../tools/export_notes.js');
+  const r = await rebuildNotes();
+  if (!r.some((x) => /ERROR/.test(x))) try { localStorage.setItem('pear-notas-ver', NOTAS_VER); } catch { /* noop */ }
+}
 async function asegurarAE() {
   for (const t of AUTO_AE) {
     const k = 'pear-auto-ae-' + t.unit;
@@ -42,6 +52,7 @@ async function asegurarAE() {
 }
 async function panel(el) {
   await asegurarAE().catch(() => {});
+  asegurarNotas().catch(() => {});
   const today = todayStr();
   const [{ data: studs }, { data: subs }, { data: asg }, { data: sch }, { data: groups }, { data: evs }, { data: units }, { data: mats }, { data: prog }] = await Promise.all([
     sb.from('profiles').select('id,full_name,active,must_change_password,group_id').eq('role', 'student'),
@@ -296,6 +307,7 @@ function matForm(m, units, groups, done) {
 // ============================ TAREAS ============================
 async function tareas(el) {
   await asegurarAE().catch(() => {});
+  asegurarNotas().catch(() => {});
   const [{ data: units }, { data: asg }, { data: groups }, { data: subs }] = await Promise.all([
     sb.from('units').select('*').order('ord'), sb.from('assignments').select('*').order('created_at', { ascending: false }), sb.from('groups').select('*').order('name'), sb.from('submissions').select('assignment_id,score'),
   ]);
@@ -345,32 +357,32 @@ async function entregas(el, { param }) {
   const sm = new Map(subs.map((s) => [s.student_id, s]));
   const list = studs.filter((s) => !a.group_id || s.group_id === a.group_id);
   // Hojas interactivas hechas en la plataforma (aunque el alumno no haya tocado ENVIAR).
-  const hm = new Map();
+  const hm = new Map(); let hu = null;
   if (a.is_ae && a.unit_id) {
     const { data: u } = await sb.from('units').select('code').eq('id', a.unit_id).maybeSingle();
-    if (u?.code) { const { data: mp } = await sb.from('module_progress').select('student_id,done').eq('module', 'm1-' + u.code.split('.')[1]);
+    if (u?.code && HOJAS[u.code]) { hu = u.code; const { data: mp } = await sb.from('module_progress').select('student_id,done').eq('module', 'm1-' + u.code.split('.')[1]);
       (mp || []).forEach((r) => { const c = hojaDe(r.done); if (c) hm.set(r.student_id, c); }); }
-    // Si un alumno terminó los 7 pasos pero su hoja no llegó a TAREAS, se registra aquí como entregada.
-    const faltan = list.filter((s) => !sm.has(s.id) && hm.get(s.id) && pasosBien(hm.get(s.id)) === 7);
+    // Si un alumno terminó todos los pasos pero su hoja no llegó a TAREAS, se registra aquí como entregada.
+    const faltan = hu ? list.filter((s) => !sm.has(s.id) && hm.get(s.id) && pasosBien(hm.get(s.id)) === pasosDe(hu)) : [];
     if (faltan.length) {
       const rows = faltan.map((s) => ({ assignment_id: a.id, student_id: s.id, submitted_at: new Date().toISOString(),
-        body: textoHoja(hm.get(s.id)) + '\n\n(La plataforma la entregó por el alumno: terminó los 7 pasos pero su hoja no había llegado.)' }));
+        body: textoHoja(hm.get(s.id), hu) + '\n\n(La plataforma la entregó por el alumno: terminó todos los pasos pero su hoja no había llegado.)' }));
       const { data: ins, error } = await sb.from('submissions').insert(rows).select('*');
       if (!error) (ins || []).forEach((x) => sm.set(x.student_id, x));
     }
   }
-  const hojaBadge = (s) => { const c = hm.get(s.id); if (!c) return ''; const n = pasosBien(c); return n === 7 ? ' <span class="badge ok">✏️ Hoja terminada en la plataforma</span>' : ` <span class="badge warn">✏️ Hoja ${n}/7 (sin terminar)</span>`; };
+  const hojaBadge = (s) => { const c = hm.get(s.id); if (!c) return ''; const n = pasosBien(c), N = pasosDe(hu); return n === N ? ' <span class="badge ok">✏️ Hoja terminada en la plataforma</span>' : ` <span class="badge warn">✏️ Hoja ${n}/${N} (sin terminar)</span>`; };
   el.innerHTML = `<div class="head"><h1>Entregas</h1></div>
   <div class="toolbar"><select id="sel">${opt(asg, 'id', (x) => x.title, a.id)}</select></div>
   <div class="tablewrap"><table><thead><tr><th>Alumno</th><th>Estado</th><th class="num">Calificación</th><th></th></tr></thead><tbody>${list.map((s) => { const x = sm.get(s.id);
     return `<tr><td>${esc(listName(s))}</td><td>${x ? `<span class="badge ${x.score == null ? 'info' : 'ok'}">${x.score == null ? 'Entregada' : 'Calificada'}</span> <span class="muted small">${fmtDateTime(x.submitted_at)}</span>${!x.file_path && !x.link_url && !x.body?.startsWith('📝 Hoja') ? ' <span class="badge warn">Sin archivo</span>' : ''}` : '<span class="badge">Sin entregar</span>'}${hojaBadge(s)}</td>
     <td class="num">${x ? gradeBadge(x.score, a) : '—'}</td><td class="right"><button class="btn soft sm" data-s="${s.id}">${x || hm.get(s.id) ? 'Revisar' : 'Calificar'}</button></td></tr>`; }).join('')}</tbody></table></div>`;
   $('#sel', el).onchange = (e) => { location.hash = '#/entregas/' + e.target.value; };
-  el.onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) review(a, list.find((s) => s.id === b.dataset.s), sm.get(b.dataset.s), () => entregas(el, { param: [a.id] }), hm.get(b.dataset.s)); };
+  el.onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) review(a, list.find((s) => s.id === b.dataset.s), sm.get(b.dataset.s), () => entregas(el, { param: [a.id] }), hm.get(b.dataset.s), hu); };
 }
 
 
-function review(a, s, x, done, hoja) {
+function review(a, s, x, done, hoja, hu) {
   const md = modal(s.full_name, `<p><b>${esc(a.title)}</b></p>
     ${x ? `<div class="card flat"><div class="muted small">Entregado ${fmtDateTime(x.submitted_at)}${a.due_at && new Date(x.submitted_at) > new Date(a.due_at) ? ' · <span class="badge bad">Tarde</span>' : ''}</div>
       ${x.body ? `<div class="pre" style="margin-top:6px">${esc(x.body)}</div>` : ''}${x.link_url ? `<p><a href="${isUrl(x.link_url) ? esc(x.link_url) : '#'}" target="_blank" rel="noopener">Abrir enlace</a></p>` : ''}${x.file_path ? '<p><button class="btn soft sm" id="vf">Ver archivo</button></p>' : x.link_url ? '' : '<div class="msg err">⚠️ No adjuntó archivo, foto ni enlace: solo envió este comentario.</div>'}</div>` : '<p class="muted">El alumno aún no entrega. Puedes calificar de todos modos.</p>'}
@@ -386,18 +398,18 @@ function review(a, s, x, done, hoja) {
   });
   $('#sv', e).onclick = () => { const v = $('#sc', e).value; const n = v === '' ? null : Number(v); if (n != null && (n < 0 || n > topeDe(a))) return toast(`La calificación debe estar entre 0 y ${topeDe(a)}${a.is_ae ? ' (en actividades de evaluación lo máximo es el 60 %)' : ''}`, 'err'); save(n, $('#fb', e).value.trim() || null); };
   $('#un', e)?.addEventListener('click', () => save(null, $('#fb', e).value.trim() || null));
-  if (hoja) autoHoja(a, x, e, hoja);
+  if (hoja) autoHoja(a, x, e, hoja, hu);
 }
 
 // Hoja interactiva: calcula la calificación con los intentos que guardó la plataforma
 // (no con el texto de la entrega, que el alumno podría editar) y la deja lista para guardar.
-function autoHoja(a, x, e, c) {
-  const n = pasosBien(c);
+function autoHoja(a, x, e, c, hu) {
+  const n = pasosBien(c), N = pasosDe(hu);
   if (!x?.body?.startsWith('📝 Hoja')) { const card = document.createElement('div'); card.className = 'card flat';
-    card.innerHTML = n === 7 ? `<div class="muted small">✏️ Hizo la hoja en la plataforma pero no tocó ENVIAR. Esto es lo que contestó:</div><div class="pre" style="margin-top:6px">${esc(textoHoja(c))}</div>`
-      : `<div class="muted small">✏️ Empezó la hoja en la plataforma: lleva <b>${n} de 7</b> pasos bien. Los pasos sin terminar valen 0.</div>`;
+    card.innerHTML = n === N ? `<div class="muted small">✏️ Hizo la hoja en la plataforma pero no tocó ENVIAR. Esto es lo que contestó:</div><div class="pre" style="margin-top:6px">${esc(textoHoja(c, hu))}</div>`
+      : `<div class="muted small">✏️ Empezó la hoja en la plataforma: lleva <b>${n} de ${N}</b> pasos bien. Los pasos sin terminar valen 0.</div>`;
     $('.row', e).before(card); }
-  const sug = sugerida(c.first); const score = Math.round(sug / 60 * topeDe(a) * 10) / 10; const fb = explicacion(c.first, c.tries || []);
+  const sug = sugerida(c.first, hu); const score = Math.round(sug / 60 * topeDe(a) * 10) / 10; const fb = explicacion(c.first, c.tries || [], hu);
   const box = document.createElement('div'); box.className = 'msg info';
   box.innerHTML = `🤖 <b>Calificación calculada: ${score} de ${topeDe(a)}</b> (${topeDe(a)} es lo máximo en esta actividad), según los intentos de cada paso. ${x?.score == null ? 'Ya la puse abajo con la explicación para el alumno; revisa y toca <b>Guardar</b>.' : 'Esta entrega ya está calificada; no cambié nada.'}`;
   $('.row', e).before(box);
