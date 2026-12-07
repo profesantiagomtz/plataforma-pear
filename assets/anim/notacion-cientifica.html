@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notación científica</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Kalam:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="anim.css">
+<style>.num{font:700 clamp(30px,7vw,46px) 'Kalam',cursive;color:#1d2433;letter-spacing:.06em;min-height:64px}
+.num .pt{color:#d64541}.num .sal{color:#f39c12;font-size:.55em;vertical-align:super}.cuenta{font-size:24px;min-height:40px}</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🌍 <span>De la Tierra al Sol</span></h1>
+  <div class="pasos" id="pasos"></div>
+  <div class="escena"><div class="num" id="num"></div><div class="cuenta" id="cuenta"></div></div>
+  <div class="texto" id="texto"></div>
+  <div class="controles" id="controles"></div>
+</div>
+<script src="anim.js"></script>
+<script>
+const D='150000000',U=A.$('num'),K=A.$('cuenta');
+const pinta=(k)=>{const a=D.slice(0,D.length-k),b=D.slice(D.length-k);U.innerHTML=k==0?'150 000 000<span class="pt">.</span>':`${a}<span class="pt">.</span>${b.split('').map(c=>c+'<span class="sal">↶</span>').join('')}`};
+A.iniciar([
+ {n:'El número',t:'Del Sol a la Tierra hay <u>150 000 000 km</u>. ¡Muchos ceros!',s:'El punto está escondido al final',d:3500},
+ {n:'Saltos',t:'Muevo el punto hasta que quede <u>después del primer número</u>.',s:'Cuento los saltos',d:6000},
+ {n:'Contar',t:'El punto dio <u>8 saltos</u>.',s:'Quedó 1.5',d:3500},
+ {n:'Resultado',t:'<span style="color:#1f3a93">1.5 × 10⁸ km</span> 🎉',s:'Los saltos van <b>arriba del 10</b>. Si el número es chiquito (0.00…), el de arriba lleva <b>menos</b>'},
+],(n,animar,later)=>{
+  if(n==0){pinta(0);K.innerHTML=''}
+  if(n==1){if(animar){pinta(0);for(let k=1;k<=8;k++)later(k*600,()=>{pinta(k);K.innerHTML=`Saltos: <b>${k}</b>`})}else{pinta(8);K.innerHTML='Saltos: <b>8</b>'}}
+  if(n==2){U.innerHTML='1.5';K.innerHTML='1.50000000 → <b>1.5</b> · saltos: <b>8</b>'}
+  if(n==3){U.innerHTML='1.5 × 10<sup style="color:#f39c12">8</sup>';K.innerHTML='¡Mucho más corto!'}
+  if(animar)A.pop(K)});
+</script>
+</body>
+</html>

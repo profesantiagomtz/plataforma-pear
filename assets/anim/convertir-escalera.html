@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convertir: de km a metros</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Kalam:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="anim.css">
+<style>.esc{display:flex;align-items:flex-end;gap:3px;justify-content:center}
+.es{width:min(78px,12.5vw);font-size:clamp(13px,3.4vw,17px);border:3px solid #1f3a93;border-radius:10px 10px 0 0;background:#fff;padding:4px 2px;font-weight:700;transition:background .4s}
+.es small{display:block;font-weight:400;font-size:clamp(9px,2.4vw,12px);color:#4b5563}.es.on{background:#ffe45c}.es.pasa{background:#e3f6ea}
+.cuenta{font-size:24px;min-height:40px}</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📏 <span>3 km a metros</span></h1>
+  <div class="pasos" id="pasos"></div>
+  <div class="escena"><div class="esc" id="esc"></div><div class="cuenta" id="cuenta"></div></div>
+  <div class="texto" id="texto"></div>
+  <div class="controles" id="controles"></div>
+</div>
+<script src="anim.js"></script>
+<script>
+const N=[['km','kilo'],['hm','hecto'],['dam','deca'],['m','metro'],['dm','deci'],['cm','centi'],['mm','mili']];
+const E=A.$('esc'),K=A.$('cuenta'),S=N.map(([a,b],i)=>{const d=document.createElement('div');d.className='es';d.style.height=(150-i*16)+'px';d.innerHTML=`${a}<small>${b}</small>`;E.appendChild(d);return d});
+const val=['3','30','300','3 000','3 000'];
+A.iniciar([
+ {n:'La escalera',t:'Cada escalón es <u>10 veces</u> más chico que el de antes.',s:'Empezamos en <b>km</b> con el número 3',d:3500},
+ {n:'Bajo 1',t:'Bajo un escalón (a hm): <u>× 10</u>',s:'3 × 10 = 30',d:3000},
+ {n:'Bajo 2',t:'Bajo otro (a dam): <u>× 10</u>',s:'30 × 10 = 300',d:3000},
+ {n:'Bajo 3',t:'Llego a metros: <u>× 10</u>',s:'300 × 10 = 3 000',d:3500},
+ {n:'Resultado',t:'<span style="color:#1f3a93">3 km = 3 000 m</span> 🎉',s:'Bajé 3 escalones = × 1 000. Si <b>bajas</b> (unidad más chica) <b>multiplicas</b>; si <b>subes</b>, <b>divides</b>'},
+],(n,animar)=>{S.forEach((s,i)=>{s.classList.toggle('on',i==Math.min(n,3));s.classList.toggle('pasa',i<Math.min(n,3))});K.innerHTML=`<b>${val[n]}</b> ${N[Math.min(n,3)][0]}`;if(animar)A.pop(K)});
+</script>
+</body>
+</html>
