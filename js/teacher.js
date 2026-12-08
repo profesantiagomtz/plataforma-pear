@@ -1,4 +1,4 @@
-import { sb, esc, $, $$, run, toast, modal, confirmBox, copy, downloadCSV, parseCSV, surnameKey, listName, bySurname, fmtDate, fmtDateTime, todayStr, parseDay, toLocalInput, signedUrl, uploadFile, safeName, isUrl, computeGrades, fmtNum, topeDe } from './ui.js';
+import { sb, todo, esc, $, $$, run, toast, modal, confirmBox, copy, downloadCSV, parseCSV, surnameKey, listName, bySurname, fmtDate, fmtDateTime, todayStr, parseDay, toLocalInput, signedUrl, uploadFile, safeName, isUrl, computeGrades, fmtNum, topeDe } from './ui.js';
 import { calendarView, profileView, gradeBadge } from './shared.js';
 import { material as studentMaterial, tareasPreview } from './student.js';
 import { moduloView } from './modulo.js';
@@ -56,12 +56,12 @@ async function panel(el) {
   const today = todayStr();
   const [{ data: studs }, { data: subs }, { data: asg }, { data: sch }, { data: groups }, { data: evs }, { data: units }, { data: mats }, { data: prog }] = await Promise.all([
     sb.from('profiles').select('id,full_name,active,must_change_password,group_id').eq('role', 'student'),
-    sb.from('submissions').select('id,assignment_id,student_id,submitted_at,score').order('submitted_at', { ascending: false }),
+    todo(() => sb.from('submissions').select('id,assignment_id,student_id,submitted_at,score').order('submitted_at', { ascending: false }).order('id')),
     sb.from('assignments').select('id,title,published,is_ae,unit_id'),
     sb.from('schedule').select('*').gte('day', today).order('day').order('ord').limit(8),
     sb.from('groups').select('*'),
     sb.from('activity_log').select('*').order('created_at', { ascending: false }).limit(60),
-    sb.from('units').select('id,code,title,weight').order('ord'), sb.from('materials').select('unit_id,published,teacher_only,kind,url'), sb.from('module_progress').select('module,pct'),
+    sb.from('units').select('id,code,title,weight').order('ord'), sb.from('materials').select('unit_id,published,teacher_only,kind,url'), todo(() => sb.from('module_progress').select('module,pct').like('module', 'm1-%').order('student_id').order('module')),
   ]);
   const active = studs.filter((s) => s.active);
   const SD = await loadSeguimiento(); const attention = SD.studs.map((s) => ({ s, st: statsFor(s, SD) })).filter((x) => x.st.sev > 0).sort((a, b) => b.st.sev - a.st.sev || a.st.avg - b.st.avg);
@@ -239,7 +239,7 @@ async function material(el) {
   const [{ data: units }, { data: mats }, { data: groups }, { data: asg }, { data: sch }, { data: prog }, { data: subs }] = await Promise.all([
     sb.from('units').select('*').order('ord'), sb.from('materials').select('*').order('created_at', { ascending: false }), sb.from('groups').select('*').order('name'),
     sb.from('assignments').select('id,unit_id,title,is_ae,due_at,published').order('created_at'), sb.from('schedule').select('day,unit_code,kind').in('kind', ['clase', 'ae']).order('day'),
-    sb.from('module_progress').select('module,pct'), sb.from('submissions').select('assignment_id,score'),
+    todo(() => sb.from('module_progress').select('module,pct').like('module', 'm1-%').order('student_id').order('module')), todo(() => sb.from('submissions').select('assignment_id,score').order('id')),
   ]);
   const order = (m) => (m.teacher_only ? 20 : m.kind === 'module' ? 0 : /Contenidos/.test(m.title) ? 1 : /Apuntes/.test(m.title) ? 2 : /Ejemplos/.test(m.title) ? 3 : /Ejercicios/.test(m.title) ? 4 : /Práctica/.test(m.title) ? 5 : 6);
   const groupsList = [...units.map((u) => ({ id: u.id, u, title: u.title })), { id: null, u: null, title: 'Resumen general del curso' }];
@@ -309,7 +309,7 @@ async function tareas(el) {
   await asegurarAE().catch(() => {});
   asegurarNotas().catch(() => {});
   const [{ data: units }, { data: asg }, { data: groups }, { data: subs }] = await Promise.all([
-    sb.from('units').select('*').order('ord'), sb.from('assignments').select('*').order('created_at', { ascending: false }), sb.from('groups').select('*').order('name'), sb.from('submissions').select('assignment_id,score'),
+    sb.from('units').select('*').order('ord'), sb.from('assignments').select('*').order('created_at', { ascending: false }), sb.from('groups').select('*').order('name'), todo(() => sb.from('submissions').select('assignment_id,score').order('id')),
   ]);
   const un = Object.fromEntries(units.map((u) => [u.id, u]));
   el.innerHTML = `<div class="head"><h1>Tareas</h1><button class="btn" id="add">+ Nueva tarea</button></div>
@@ -419,7 +419,7 @@ function autoHoja(a, x, e, c, hu) {
 // ============================ CALIFICACIONES ============================
 async function notas(el) {
   const [{ data: units }, { data: asg }, { data: subs }, { data: studs }, { data: groups }] = await Promise.all([
-    sb.from('units').select('*').order('ord'), sb.from('assignments').select('*'), sb.from('submissions').select('*'),
+    sb.from('units').select('*').order('ord'), sb.from('assignments').select('*'), todo(() => sb.from('submissions').select('*').order('id')),
     sb.from('profiles').select('id,full_name,nombres,apellido_p,apellido_m,matricula,group_id').eq('role', 'student').eq('active', true), sb.from('groups').select('*').order('name'),
   ]);
   studs.sort(bySurname);

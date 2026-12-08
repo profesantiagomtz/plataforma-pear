@@ -4,6 +4,20 @@ export const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
 
+// La base de datos entrega como máximo 1000 filas por consulta. Para tablas que crecen con
+// todos los alumnos (avance, entregas, eventos) pedimos por bloques de 1000 hasta traer todo.
+// `make` debe crear la consulta (con un orden fijo) cada vez que se llama.
+export async function todo(make, max = 50000) {
+  const out = [];
+  for (let i = 0; i < max; i += 1000) {
+    const { data, error } = await make().range(i, Math.min(i + 999, max - 1));
+    if (error) return { data: out.length ? out : null, error };
+    out.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: out, error: null };
+}
+
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const $ = (sel, el = document) => el.querySelector(sel);
 export const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
