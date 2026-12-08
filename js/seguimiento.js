@@ -1,5 +1,5 @@
 // Seguimiento completo de alumnos: tabla general con alertas + expediente individual.
-import { sb, esc, $, $$, fmtDateTime, computeGrades, fmtNum, bySurname, listName, topeDe } from './ui.js';
+import { sb, todo, esc, $, $$, fmtDateTime, computeGrades, fmtNum, bySurname, listName, topeDe } from './ui.js';
 import { describe, ago, fmtSecs, plain } from './live.js';
 
 const KINDNAME = { intro: 'Inicio', lesson: 'Lección', match: 'Actividad', mc: 'Repaso', order: 'Actividad', cloze: 'Actividad', gen: 'Práctica', tt: 'Actividad', abaco: 'Actividad', write: 'Actividad', practica: 'Práctica final', hoja: 'Actividad de evaluación' };
@@ -10,11 +10,11 @@ const days = (d) => Math.floor((Date.now() - new Date(d).getTime()) / 86400000);
 export async function loadSeguimiento() {
   const [{ data: studs }, { data: prog }, { data: subs }, { data: asg }, { data: units }, { data: evs }, { data: groups }] = await Promise.all([
     sb.from('profiles').select('id,full_name,nombres,apellido_p,apellido_m,email,matricula,group_id,active,profile_done,must_change_password,created_at').eq('role', 'student').eq('active', true),
-    sb.from('module_progress').select('student_id,module,pct,done,updated_at'),
-    sb.from('submissions').select('assignment_id,student_id,score,submitted_at'),
+    todo(() => sb.from('module_progress').select('student_id,module,pct,done,updated_at').like('module', 'm1-%').order('student_id').order('module')),
+    todo(() => sb.from('submissions').select('assignment_id,student_id,score,submitted_at').order('id')),
     sb.from('assignments').select('id,title,unit_id,group_id,due_at,max_score,is_ae,published'),
     sb.from('units').select('id,code,title,weight').order('ord'),
-    sb.from('activity_log').select('student_id,kind,created_at').order('created_at', { ascending: false }).limit(4000),
+    todo(() => sb.from('activity_log').select('student_id,kind,created_at').order('created_at', { ascending: false }).order('student_id'), 4000),
     sb.from('groups').select('*').order('name'),
   ]);
   studs.sort(bySurname);
