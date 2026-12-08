@@ -27,7 +27,11 @@ export async function loadSeguimiento() {
 
 export function statsFor(s, D) {
   const pr = D.prog.get(s.id) || []; const mine = D.subs.get(s.id) || [];
-  const avg = Math.round(pr.reduce((t, p) => t + (p.pct || 0), 0) / (D.units.length || 7));
+  // Solo cuentan los módulos del curso (m1-1 … m1-7), una vez cada uno y máximo 100 % por módulo.
+  // (Antes se sumaban también las sesiones de preparación EDIEMS «ed-…», y por eso salía más de 100 %.)
+  const codes = new Set(D.units.map((u) => 'm1-' + String(u.code).split('.')[1]));
+  const best = {}; pr.forEach((p) => { if (codes.has(p.module)) best[p.module] = Math.max(best[p.module] || 0, Math.min(100, p.pct || 0)); });
+  const avg = Math.min(100, Math.round(Object.values(best).reduce((t, v) => t + v, 0) / (codes.size || 7)));
   let secs = 0, rv = 0, struggles = 0, skipped = 0;
   pr.forEach((p) => Object.values(p.done || {}).forEach((d) => { secs += d.t || 0; rv += d.rv || 0; if ((d.f || 0) >= 3) struggles++; if (d.sk) skipped++; }));
   const applies = D.asg.filter((a) => a.published && (!a.group_id || a.group_id === s.group_id));
