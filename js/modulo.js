@@ -204,6 +204,15 @@ function head(p) { return `<header><span class="kick">${KICK[p.type]}</span><h1>
 const foot = () => `<div class="chk"><button class="btn big" data-check>✅ REVISAR</button><button class="btn ghost" data-reveal>💡 Ver respuestas</button><span class="res" role="status"></span></div>`;
 const howBox = (p) => { const [ic, tx] = HOW[p.type] || []; return tx ? `<div class="howto"><div class="hw-i">${ic}</div><div><div class="hw-t">${p.type === 'lesson' ? 'Cómo avanzar' : '¿Qué tengo que hacer?'}</div><div>${p.how || tx}</div></div></div>` : ''; };
 
+// ---------- guardado del avance ----------
+// El avance se guarda medio segundo después de cada cambio. Si el alumno sale del módulo o cierra la página
+// antes, se guarda en ese momento (antes se perdía lo último que hizo).
+let pendiente = null; let avisado = 0;
+const guardarYa = () => { const g = pendiente; pendiente = null; g?.(); };
+window.addEventListener('hashchange', guardarYa); window.addEventListener('pagehide', guardarYa);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') guardarYa(); });
+function avisoGuardar() { if (Date.now() - avisado < 60000) return; avisado = Date.now(); toast('⚠️ No se pudo guardar tu avance. Revisa tu internet; se volverá a intentar en tu siguiente paso.', 'err'); }
+
 // ---------- vista principal ----------
 export async function moduloView(el, { profile, param }) {
   const id = param[0];
@@ -223,7 +232,10 @@ export async function moduloView(el, { profile, param }) {
   const isDone = (k) => { const d = st.done[k]; return !!d && ((d.s || 0) >= thr(k) || !!d.sk); };
   const pct = () => Math.round(pages.filter((_, k) => isDone(k)).length / pages.length * 100);
   const firstOpen = () => { const k = pages.findIndex((_, x) => !isDone(x)); return k < 0 ? pages.length - 1 : k; };
-  const save = () => { if (preview) return; clearTimeout(timer); timer = setTimeout(() => sb.from('module_progress').upsert({ student_id: profile.id, module: id, done: st.done, last: i, pct: pct(), updated_at: new Date().toISOString() }).then(({ error }) => { if (error) console.warn('progreso', error.message); }), 500); };
+  const save = () => { if (preview) return; clearTimeout(timer);
+    const go = () => { if (pendiente === go) pendiente = null; return sb.from('module_progress').upsert({ student_id: profile.id, module: id, done: st.done, last: i, pct: pct(), updated_at: new Date().toISOString() })
+      .then(({ error }) => { if (error) { console.warn('progreso', error.message); avisoGuardar(); } }, () => avisoGuardar()); };
+    pendiente = go; timer = setTimeout(go, 500); };
   const mark = (k, s, extra) => { const old = st.done[k] || {}; st.done[k] = { ...old, s: Math.round(Math.max(s, old.s || 0) * 100) / 100, at: Date.now(), ...(extra || {}) }; save(); drawProgress(); nav(); };
   const flush = (k) => { if (curSecs > 0) { const old = st.done[k] || {}; st.done[k] = { ...old, t: (old.t || 0) + curSecs }; curSecs = 0; save(); } };
   const canGo = () => { if (!guided) return true; const p = pages[i]; if (['intro', 'practica', 'hoja'].includes(p.type)) return true; return isDone(i); };
