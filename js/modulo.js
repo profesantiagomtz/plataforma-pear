@@ -122,7 +122,7 @@ const PAGE = {
 
   gen(p, ctx) {
     let probs = make(p.gen, p.n || 5);
-    const drawQs = () => probs.map((q, i) => `<div class="q" data-i="${i}"><span class="qn">${i + 1}</span><div class="qt">${q.q}</div>${q.mode === 'sel' ? `<select class="ti"><option value="">👉 Elige…</option>${q.opts.map((o) => `<option>${esc(o)}</option>`).join('')}</select>` : `<input class="ti" type="text" inputmode="${q.mode === 'n' || q.mode === 'fs' ? 'decimal' : 'text'}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="✏️ Tu respuesta">`}<div class="qe"></div></div>`).join('');
+    const drawQs = () => probs.map((q, i) => `<div class="q" data-i="${i}"><span class="qn">${i + 1}</span><div class="qt">${q.q}</div>${q.mode === 'sel' ? `<select class="ti"><option value="">👉 Elige…</option>${q.opts.map((o) => `<option>${esc(o)}</option>`).join('')}</select>` : `<input class="ti" type="text" inputmode="${teclado(q)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="✏️ Tu respuesta">`}<div class="qe"></div></div>`).join('');
     ctx.act = {
       redraw(root) { probs = make(p.gen, p.n || 5); $('.qs', root).innerHTML = drawQs(); $('.res', root).textContent = ''; $('.res', root).className = 'res'; },
       check(root) { let ok = 0; $$('.q', root).forEach((q, i) => { const inp = $('.ti', q); const r = check(probs[i], inp.value); if (r.ok) ok++; inp.className = 'ti ' + (r.ok ? 'ok' : (inp.value ? 'bad' : '')); const e = $('.qe', q); e.className = 'qe ' + (r.ok ? 'ok' : 'bad');
@@ -155,7 +155,7 @@ const PAGE = {
       },
     };
     return `${head(p)}${p.intro ? `<p class="lp">${rich(p.intro)}</p>` : ''}<div class="gsteps">${S.map((s, i) => `<div class="gs" ${i ? 'hidden' : ''}><div class="gq"><span class="qn">${i + 1}</span><div class="qt">${s.q}</div></div>
-      ${(s.mode || 'n') === 'sel' ? `<div class="gopts">${s.opts.map((o) => `<button class="opt" data-go="${esc(o)}">${rich(o)}</button>`).join('')}</div>` : `<div class="grow2"><input class="ti" type="text" inputmode="${(s.mode || 'n') === 'n' || s.mode === 'fs' ? 'decimal' : 'text'}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="✏️ Tu respuesta"><button class="btn" data-gc>Comprobar</button></div>`}
+      ${(s.mode || 'n') === 'sel' ? `<div class="gopts">${s.opts.map((o) => `<button class="opt" data-go="${esc(o)}">${rich(o)}</button>`).join('')}</div>` : `<div class="grow2"><input class="ti" type="text" inputmode="${teclado(s)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="✏️ Tu respuesta"><button class="btn" data-gc>Comprobar</button></div>`}
       ${s.hint ? `<div class="ghbar"><button class="btn ghost sm" data-gh>💡 Pista</button></div><div class="gh" hidden>💡 ${rich(s.hint)}</div>` : ''}<div class="gf" role="status"></div></div>`).join('')}</div><div class="gend nexthint" hidden>🎉 ¡Terminaste! Ahora tú solo en lo que sigue. Toca <b>SIGUIENTE →</b></div><div class="chk"><span class="res" role="status"></span></div>`;
   },
 
@@ -203,6 +203,10 @@ const PAGE = {
 function head(p) { return `<header><span class="kick">${KICK[p.type]}</span><h1>${rich(p.t)}</h1>${p.sub ? `<p class="sub">${rich(p.sub)}</p>` : ''}</header>`; }
 const foot = () => `<div class="chk"><button class="btn big" data-check>✅ REVISAR</button><button class="btn ghost" data-reveal>💡 Ver respuestas</button><span class="res" role="status"></span></div>`;
 const howBox = (p) => { const [ic, tx] = HOW[p.type] || []; return tx ? `<div class="howto"><div class="hw-i">${ic}</div><div><div class="hw-t">${p.type === 'lesson' ? 'Cómo avanzar' : '¿Qué tengo que hacer?'}</div><div>${p.how || tx}</div></div></div>` : ''; };
+
+// Teclado del celular: el de números solo si la respuesta es un número positivo. El teclado de números de muchos
+// celulares no tiene «−» ni «/», así que las fracciones (1/4) y los negativos (−8) usan el teclado normal.
+const teclado = (q) => ((q.mode || 'n') === 'n' && !/-/.test(String(q.ans ?? '')) ? 'decimal' : 'text');
 
 // ---------- guardado del avance ----------
 // El avance se guarda medio segundo después de cada cambio. Si el alumno sale del módulo o cierra la página
