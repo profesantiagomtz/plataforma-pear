@@ -12,7 +12,9 @@ export const num = (v) => {
 // Lee una fracción «1/4» (o un decimal) y devuelve su valor.
 export const frac = (v) => { const s = String(v ?? '').trim().replace(/\s/g, ''); const m = s.match(/^(-?\d+)\/(\d+)$/); return m ? (+m[2] ? +m[1] / +m[2] : NaN) : num(s); };
 export const near = (a, b, tol = 0.01) => Math.abs(a - b) <= tol;
-export const inp = (k, w = 's', ph = '') => `<input class="ti hj-${w}" data-k="${k}" type="text" inputmode="${w === 't' ? 'text' : 'decimal'}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${ph}">`;
+// Las casillas que piden signo menos (−3) o fracción (1/4) usan el teclado normal: el teclado de números
+// de muchos celulares NO tiene «−» ni «/», y los alumnos se quedaban atorados en ese paso.
+export const inp = (k, w = 's', ph = '') => `<input class="ti hj-${w}" data-k="${k}" type="text" inputmode="${w === 't' || /[−±/]/.test(ph) ? 'text' : 'decimal'}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${ph}">`;
 export const sel = (k, opts) => `<select class="ti hj-sel" data-k="${k}"><option value="">👉 Elige…</option>${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`;
 export const words = (s) => String(s || '').trim().split(/\s+/).filter((w) => /[a-záéíóúñ]/i.test(w)).length;
 export const txt = (k) => `<textarea class="ti" rows="2" data-k="${k}"></textarea>`;

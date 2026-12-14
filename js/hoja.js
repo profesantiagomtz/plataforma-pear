@@ -22,6 +22,8 @@ const r2 = (x) => Math.round(x * 100) / 100;
 export const sugerida = (first, unit) => Math.round(hojaU(unit).pts.reduce((a, pt, i) => a + (first[i] ? pt * FACTOR(first[i]) : 0), 0) * 10) / 10;
 // Busca la hoja guardada en el avance de un módulo (module_progress.done).
 export const hojaDe = (done) => { let c = null; Object.values(done || {}).forEach((d) => { if (Array.isArray(d?.c?.first)) c = d.c; }); return c; };
+// Fecha en que el alumno terminó su hoja (o, en hojas viejas, la última vez que trabajó en ella).
+export const hojaFin = (done, updatedAt) => { let at = null; Object.values(done || {}).forEach((d) => { if (Array.isArray(d?.c?.first)) at = d.c.fin || (d.at ? new Date(d.at).toISOString() : null); }); return at || updatedAt || null; };
 export const pasosBien = (c) => (c?.first || []).filter((f) => f != null).length;
 export const textoHoja = (c, unit) => hojaU(unit).resumen(c.v || {}) + intentos(c.first, c.tries || [], unit);
 
@@ -56,11 +58,14 @@ async function enviar(profile, unit, v, extra) {
   const { data: as } = await sb.from('assignments').select('id,title').eq('unit_id', u.id).eq('is_ae', true).eq('published', true).order('created_at', { ascending: false }).limit(1);
   const a = as?.[0];
   if (!a) throw new Error('Tu profe todavía no abre la tarea de esta actividad. Avísale y vuelve a intentarlo después.');
-  const { data: s } = await sb.from('submissions').select('id,score,body').eq('assignment_id', a.id).eq('student_id', profile.id).maybeSingle();
+  const { data: s } = await sb.from('submissions').select('id,score,body,feedback').eq('assignment_id', a.id).eq('student_id', profile.id).maybeSingle();
   if (s && s.score != null) throw new Error('Tu profe ya calificó esta actividad; ya no se puede cambiar.');
   const body = H.resumen(v) + extra + (s?.body && !s.body.startsWith('📝 Hoja') ? '\n\n— Lo que habías escrito antes —\n' + s.body : '');
-  const row = { assignment_id: a.id, student_id: profile.id, body, submitted_at: new Date().toISOString() };
-  const { error } = s ? await sb.from('submissions').update(row).eq('id', s.id) : await sb.from('submissions').insert(row);
+  // Al actualizar se CONSERVA la fecha de la primera entrega: si el alumno vuelve a abrir su hoja o toca
+  // COMPROBAR otra vez después de la fecha límite, no debe aparecer como «entregada tarde».
+  // feedback: null porque la base no deja al alumno actualizar si su profe dejó un comentario sin calificación.
+  const row = { assignment_id: a.id, student_id: profile.id, body };
+  const { error } = s ? await sb.from('submissions').update({ ...row, feedback: null }).eq('id', s.id) : await sb.from('submissions').insert({ ...row, submitted_at: new Date().toISOString() });
   if (error) throw error;
   logEvent('submit', null, null, { title: a.title });
   return a;
@@ -84,7 +89,8 @@ export function hojaPage(p, ctx, head) {
         $('.pgl', root).textContent = `${n()} de ${STEPS.length} pasos correctos`;
         $('.hj-send', root).hidden = n() < STEPS.length;
       };
-      const report = (quiet) => done({ n: n(), tot: STEPS.length, c: { v: { ...v }, ok: [...ok], tries: [...tries], first: [...first], sent }, quiet });
+      let fin = saved?.c?.fin || null; // cuándo terminó los 7 pasos por primera vez (sirve para saber si fue a tiempo)
+      const report = (quiet) => { if (!fin && first.every((f) => f != null)) fin = new Date().toISOString(); done({ n: n(), tot: STEPS.length, c: { v: { ...v }, ok: [...ok], tries: [...tries], first: [...first], sent, fin }, quiet }); };
       // Al volver a entrar se revisa en silencio lo que ya tenía.
       // Un paso solo cuenta si el alumno tocó COMPROBAR y salió correcto.
       STEPS.forEach((s, i) => { ok[i] = first[i] != null && s.check(v).ok; }); paint();

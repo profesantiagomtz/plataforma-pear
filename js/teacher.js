@@ -1,8 +1,8 @@
-import { sb, todo, esc, $, $$, run, toast, modal, confirmBox, copy, downloadCSV, parseCSV, surnameKey, listName, bySurname, fmtDate, fmtDateTime, todayStr, parseDay, toLocalInput, signedUrl, uploadFile, safeName, isUrl, computeGrades, fmtNum, topeDe } from './ui.js';
+import { sb, todo, esc, $, $$, run, toast, modal, confirmBox, copy, downloadCSV, parseCSV, surnameKey, listName, bySurname, fmtDate, fmtDateTime, todayStr, parseDay, toLocalInput, signedUrl, uploadFile, safeName, isUrl, computeGrades, fmtNum, topeDe, limiteDe } from './ui.js';
 import { calendarView, profileView, gradeBadge } from './shared.js';
 import { material as studentMaterial, tareasPreview } from './student.js';
 import { moduloView } from './modulo.js';
-import { sugerida, explicacion, hojaDe, pasosBien, textoHoja, pasosDe, HOJAS } from './hoja.js';
+import { sugerida, explicacion, hojaDe, hojaFin, pasosBien, textoHoja, pasosDe, HOJAS } from './hoja.js';
 import { ediemsView } from './ediems.js';
 import { OCULTOS } from './config.js';
 import { datosView } from './datos.js';
@@ -357,34 +357,44 @@ async function entregas(el, { param }) {
   const sm = new Map(subs.map((s) => [s.student_id, s]));
   const list = studs.filter((s) => !a.group_id || s.group_id === a.group_id);
   // Hojas interactivas hechas en la plataforma (aunque el alumno no haya tocado ENVIAR).
-  const hm = new Map(); let hu = null;
-  if (a.is_ae && a.unit_id) {
+  const hm = new Map(); const fin = new Map(); let hu = null; let limite = a.due_at ? new Date(a.due_at) : null;
+  if (a.unit_id) {
     const { data: u } = await sb.from('units').select('code').eq('id', a.unit_id).maybeSingle();
-    if (u?.code && HOJAS[u.code]) { hu = u.code; const { data: mp } = await sb.from('module_progress').select('student_id,done').eq('module', 'm1-' + u.code.split('.')[1]);
-      (mp || []).forEach((r) => { const c = hojaDe(r.done); if (c) hm.set(r.student_id, c); }); }
+    if (a.is_ae && u?.code) { const { data: sch } = await sb.from('schedule').select('day,kind,unit_code').eq('kind', 'ae').eq('unit_code', u.code); limite = limiteDe(a, sch, u.code); }
+    if (a.is_ae && u?.code && HOJAS[u.code]) { hu = u.code; const { data: mp } = await sb.from('module_progress').select('student_id,done,updated_at').eq('module', 'm1-' + u.code.split('.')[1]);
+      (mp || []).forEach((r) => { const c = hojaDe(r.done); if (c) { hm.set(r.student_id, c); fin.set(r.student_id, hojaFin(r.done, r.updated_at)); } }); }
     // Si un alumno terminó todos los pasos pero su hoja no llegó a TAREAS, se registra aquí como entregada.
     const faltan = hu ? list.filter((s) => !sm.has(s.id) && hm.get(s.id) && pasosBien(hm.get(s.id)) === pasosDe(hu)) : [];
     if (faltan.length) {
-      const rows = faltan.map((s) => ({ assignment_id: a.id, student_id: s.id, submitted_at: new Date().toISOString(),
+      // Fecha = cuando el alumno terminó su hoja (no cuando el profe abre esta página), para no marcarla «tarde» por error.
+      const rows = faltan.map((s) => ({ assignment_id: a.id, student_id: s.id, submitted_at: fin.get(s.id) || new Date().toISOString(),
         body: textoHoja(hm.get(s.id), hu) + '\n\n(La plataforma la entregó por el alumno: terminó todos los pasos pero su hoja no había llegado.)' }));
       const { data: ins, error } = await sb.from('submissions').insert(rows).select('*');
       if (!error) (ins || []).forEach((x) => sm.set(x.student_id, x));
     }
   }
+  // Primera vez que cada alumno envió esta tarea (registro de actividad). Antes, al reenviar la hoja se cambiaba la fecha
+  // de entrega y podía verse «tarde» aunque la hubiera mandado a tiempo; con esto se usa la fecha más antigua.
+  const primera = new Map();
+  if (limite) { const { data: ev } = await todo(() => sb.from('activity_log').select('student_id,created_at').eq('kind', 'submit').eq('detail->>title', a.title).order('created_at').order('student_id'));
+    (ev || []).forEach((r) => { if (!primera.has(r.student_id)) primera.set(r.student_id, r.created_at); }); }
+  const fechaReal = (x) => { const p = primera.get(x.student_id); return p && new Date(p) < new Date(x.submitted_at) ? p : x.submitted_at; };
+  const tarde = (x) => !!(limite && x?.submitted_at && new Date(fechaReal(x)) > limite);
   const hojaBadge = (s) => { const c = hm.get(s.id); if (!c) return ''; const n = pasosBien(c), N = pasosDe(hu); return n === N ? ' <span class="badge ok">✏️ Hoja terminada en la plataforma</span>' : ` <span class="badge warn">✏️ Hoja ${n}/${N} (sin terminar)</span>`; };
   el.innerHTML = `<div class="head"><h1>Entregas</h1></div>
   <div class="toolbar"><select id="sel">${opt(asg, 'id', (x) => x.title, a.id)}</select></div>
   <div class="tablewrap"><table><thead><tr><th>Alumno</th><th>Estado</th><th class="num">Calificación</th><th></th></tr></thead><tbody>${list.map((s) => { const x = sm.get(s.id);
-    return `<tr><td>${esc(listName(s))}</td><td>${x ? `<span class="badge ${x.score == null ? 'info' : 'ok'}">${x.score == null ? 'Entregada' : 'Calificada'}</span> <span class="muted small">${fmtDateTime(x.submitted_at)}</span>${!x.file_path && !x.link_url && !x.body?.startsWith('📝 Hoja') ? ' <span class="badge warn">Sin archivo</span>' : ''}` : '<span class="badge">Sin entregar</span>'}${hojaBadge(s)}</td>
+    return `<tr><td>${esc(listName(s))}</td><td>${x ? `<span class="badge ${x.score == null ? 'info' : 'ok'}">${x.score == null ? 'Entregada' : 'Calificada'}</span> <span class="muted small">${fmtDateTime(fechaReal(x))}</span>${tarde(x) ? ' <span class="badge bad">Tarde</span>' : ''}${!x.file_path && !x.link_url && !x.body?.startsWith('📝 Hoja') ? ' <span class="badge warn">Sin archivo</span>' : ''}` : '<span class="badge">Sin entregar</span>'}${hojaBadge(s)}</td>
     <td class="num">${x ? gradeBadge(x.score, a) : '—'}</td><td class="right"><button class="btn soft sm" data-s="${s.id}">${x || hm.get(s.id) ? 'Revisar' : 'Calificar'}</button></td></tr>`; }).join('')}</tbody></table></div>`;
   $('#sel', el).onchange = (e) => { location.hash = '#/entregas/' + e.target.value; };
-  el.onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) review(a, list.find((s) => s.id === b.dataset.s), sm.get(b.dataset.s), () => entregas(el, { param: [a.id] }), hm.get(b.dataset.s), hu); };
+  el.onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) review(a, list.find((s) => s.id === b.dataset.s), sm.get(b.dataset.s), () => entregas(el, { param: [a.id] }), hm.get(b.dataset.s), hu, limite, (x) => tarde(x), fechaReal); };
 }
 
 
-function review(a, s, x, done, hoja, hu) {
+function review(a, s, x, done, hoja, hu, limite, tarde = () => false, fechaReal = (y) => y.submitted_at) {
+  const late = tarde(x); const f0 = x ? fechaReal(x) : null;
   const md = modal(s.full_name, `<p><b>${esc(a.title)}</b></p>
-    ${x ? `<div class="card flat"><div class="muted small">Entregado ${fmtDateTime(x.submitted_at)}${a.due_at && new Date(x.submitted_at) > new Date(a.due_at) ? ' · <span class="badge bad">Tarde</span>' : ''}</div>
+    ${x ? `<div class="card flat"><div class="muted small">Entregado ${fmtDateTime(f0)}${f0 !== x.submitted_at ? ` <span class="small">(última actualización: ${fmtDateTime(x.submitted_at)})</span>` : ''}${late ? ` · <span class="badge bad">Tarde</span> <span class="small">(fecha límite: ${fmtDateTime(limite)})</span>` : ''}</div>
       ${x.body ? `<div class="pre" style="margin-top:6px">${esc(x.body)}</div>` : ''}${x.link_url ? `<p><a href="${isUrl(x.link_url) ? esc(x.link_url) : '#'}" target="_blank" rel="noopener">Abrir enlace</a></p>` : ''}${x.file_path ? '<p><button class="btn soft sm" id="vf">Ver archivo</button></p>' : x.link_url ? '' : '<div class="msg err">⚠️ No adjuntó archivo, foto ni enlace: solo envió este comentario.</div>'}</div>` : '<p class="muted">El alumno aún no entrega. Puedes calificar de todos modos.</p>'}
     <div class="row"><div><label for="sc">Calificación (máx. ${topeDe(a)}${a.is_ae ? ' de ' + a.max_score + ', por ser actividad de evaluación' : ''})</label><input id="sc" type="number" step="0.1" min="0" max="${topeDe(a)}" value="${x?.score ?? ''}"></div></div>
     <label for="fb">Retroalimentación</label><textarea id="fb" rows="3">${esc(x?.feedback)}</textarea>
@@ -398,20 +408,23 @@ function review(a, s, x, done, hoja, hu) {
   });
   $('#sv', e).onclick = () => { const v = $('#sc', e).value; const n = v === '' ? null : Number(v); if (n != null && (n < 0 || n > topeDe(a))) return toast(`La calificación debe estar entre 0 y ${topeDe(a)}${a.is_ae ? ' (en actividades de evaluación lo máximo es el 60 %)' : ''}`, 'err'); save(n, $('#fb', e).value.trim() || null); };
   $('#un', e)?.addEventListener('click', () => save(null, $('#fb', e).value.trim() || null));
-  if (hoja) autoHoja(a, x, e, hoja, hu);
+  if (hoja) autoHoja(a, x, e, hoja, hu, late);
 }
 
 // Hoja interactiva: calcula la calificación con los intentos que guardó la plataforma
 // (no con el texto de la entrega, que el alumno podría editar) y la deja lista para guardar.
-function autoHoja(a, x, e, c, hu) {
+function autoHoja(a, x, e, c, hu, late) {
   const n = pasosBien(c), N = pasosDe(hu);
   if (!x?.body?.startsWith('📝 Hoja')) { const card = document.createElement('div'); card.className = 'card flat';
     card.innerHTML = n === N ? `<div class="muted small">✏️ Hizo la hoja en la plataforma pero no tocó ENVIAR. Esto es lo que contestó:</div><div class="pre" style="margin-top:6px">${esc(textoHoja(c, hu))}</div>`
       : `<div class="muted small">✏️ Empezó la hoja en la plataforma: lleva <b>${n} de ${N}</b> pasos bien. Los pasos sin terminar valen 0.</div>`;
     $('.row', e).before(card); }
-  const sug = sugerida(c.first, hu); const score = Math.round(sug / 60 * topeDe(a) * 10) / 10; const fb = explicacion(c.first, c.tries || [], hu);
+  const sug = sugerida(c.first, hu); const calc = Math.round(sug / 60 * topeDe(a) * 10) / 10;
+  // Regla del profe: lo que se entrega tarde solo alcanza la mínima (6 de 10 = 60 % de lo máximo).
+  const minima = Math.round(topeDe(a) * 0.6 * 10) / 10; const score = late ? Math.min(calc, minima) : calc;
+  const fb = explicacion(c.first, c.tries || [], hu) + (late && calc > minima ? `\n\n⏰ Entregaste DESPUÉS de la fecha límite. Por regla, lo que se entrega tarde solo alcanza la calificación mínima: ${minima} de ${topeDe(a)} (un 6). Por eso tu calificación es ${minima} y no ${calc}.` : '');
   const box = document.createElement('div'); box.className = 'msg info';
-  box.innerHTML = `🤖 <b>Calificación calculada: ${score} de ${topeDe(a)}</b> (${topeDe(a)} es lo máximo en esta actividad), según los intentos de cada paso. ${x?.score == null ? 'Ya la puse abajo con la explicación para el alumno; revisa y toca <b>Guardar</b>.' : 'Esta entrega ya está calificada; no cambié nada.'}`;
+  box.innerHTML = `🤖 <b>Calificación calculada: ${score} de ${topeDe(a)}</b> (${topeDe(a)} es lo máximo en esta actividad), según los intentos de cada paso.${late && calc > minima ? ` <b>⏰ Llegó tarde:</b> por tu regla bajé ${calc} a la mínima (${minima}).` : ''} ${x?.score == null ? 'Ya la puse abajo con la explicación para el alumno; revisa y toca <b>Guardar</b>.' : 'Esta entrega ya está calificada; no cambié nada.'}`;
   $('.row', e).before(box);
   if (x?.score == null) { $('#sc', e).value = score; if (!$('#fb', e).value.trim()) { $('#fb', e).value = fb; $('#fb', e).rows = 12; } }
 }
@@ -431,6 +444,7 @@ async function notas(el) {
   };
   el.innerHTML = `<div class="head"><h1>Calificaciones</h1></div>
   <div class="toolbar"><select id="g"><option value="">Todos los grupos</option>${opt(groups, 'id', 'name')}</select><button class="btn soft" id="ex">Exportar CSV</button></div>
+  ${units.map((u) => { const d = asg.filter((a) => a.unit_id === u.id && a.is_ae && a.published); return d.length > 1 ? `<div class="msg err">⚠️ El propósito <b>${esc(u.code)}</b> tiene <b>${d.length} tareas de evaluación</b> visibles (${d.map((a) => '«' + esc(a.title) + '»').join(', ')}). Los puntos de ese propósito se reparten entre todas: si una sobra, ocúltala o bórrala en <a href="#/tareas">Tareas</a>.</div>` : ''; }).join('')}
   <p class="muted small">Puntos por propósito = promedio de sus actividades de evaluación × ponderación del programa (${units.map((u) => `${u.code}: ${u.weight}`).join(' · ')}). Las evaluaciones sin calificar cuentan 0.</p>
   <div class="tablewrap"><table><thead><tr><th>Alumno</th>${units.map((u) => `<th class="num">${u.code}<br>(${u.weight})</th>`).join('')}<th class="num">Total</th></tr></thead><tbody id="tb"></tbody></table></div>`;
   $('#g', el).onchange = (e) => { fg = e.target.value; draw(); };

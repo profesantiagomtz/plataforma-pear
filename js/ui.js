@@ -159,7 +159,7 @@ export function computeGrades(units, assignments, subs) {
   const bySub = new Map(subs.map((s) => [s.assignment_id, s]));
   let total = 0; const perUnit = {};
   for (const u of units) {
-    const aes = assignments.filter((a) => a.unit_id === u.id && a.is_ae);
+    const aes = assignments.filter((a) => a.unit_id === u.id && a.is_ae && a.published !== false); // las tareas ocultas (borradores) no cuentan
     const graded = aes.map((a) => ({ a, s: bySub.get(a.id) })).filter((x) => x.s && x.s.score != null);
     let pct = null, pts = 0;
     if (graded.length) {
@@ -175,4 +175,6 @@ export const fmtNum = (n) => (n == null ? '—' : (Math.round(n * 10) / 10).toSt
 
 // Regla del profe: una actividad de evaluación vale como máximo el 60 % de su puntaje (60 de 100).
 export const AE_TOPE = 0.6;
+// Fecha límite real de una tarea: la que tenga escrita o, si no tiene, el último día de «Evaluación» del propósito en el cronograma (hasta las 23:59).
+export const limiteDe = (a, sch, code) => { if (a.due_at) return new Date(a.due_at); const d = (sch || []).filter((x) => x.kind === 'ae' && x.unit_code === code).map((x) => x.day).sort().pop(); return d ? new Date(d + 'T23:59:59') : null; };
 export const topeDe = (a) => (a.is_ae ? Math.round(a.max_score * AE_TOPE * 10) / 10 : a.max_score);

@@ -121,6 +121,7 @@ async function tareaDetalle(el, profile, id) {
   el.innerHTML = `<p><a href="#/tareas">← Tareas</a></p>
   <div class="card"><h1>${esc(a.title)}</h1><div>${a.is_ae ? '<span class="badge warn">Actividad de evaluación</span> ' : ''}<span class="badge">${a.due_at ? 'Entrega: ' + fmtDateTime(a.due_at) : 'Sin fecha límite'}</span></div>
     <p class="pre">${esc(a.instructions || 'Sin instrucciones adicionales.')}</p></div>
+  ${!locked && s?.feedback ? `<div class="card"><h2>💬 Mensaje de tu profe</h2><div class="msg info pre">${esc(s.feedback)}</div><p class="muted small">Corrige lo que te pide y vuelve a tocar el botón azul <b>«Actualizar entrega»</b>.</p></div>` : ''}
   ${locked ? `<div class="card"><h2>Calificación</h2><p>${gradeBadge(s.score, a)}</p>${s.feedback ? `<div class="msg info pre">${esc(s.feedback)}</div>` : ''}</div>` : ''}
   <div class="card"><h2>${s ? 'Tu entrega' : 'Entregar'}</h2>
     ${s ? `<p class="muted small">Entregado: ${fmtDateTime(s.submitted_at)}</p>${s.file_path ? '<div class="msg ok">✅ Tu profe sí recibió tu archivo o foto.</div>' : s.link_url ? '<div class="msg ok">✅ Tu profe recibió tu enlace.</div>' : `<div class="msg err">⚠️ Tu entrega <b>NO tiene archivo ni foto</b>. Tu profe solo ve lo que escribiste.${locked ? '' : ' Si querías mandar tu evidencia: toca <b>«Archivo o foto»</b>, elige tu foto y presiona el botón azul <b>«Actualizar entrega»</b>.'}</div>`}` : ''}
@@ -158,7 +159,8 @@ async function tareaDetalle(el, profile, id) {
       if (file) { btn.textContent = 'Subiendo archivo… no cierres la página'; file_path = await uploadFile('submissions', `${profile.id}/${a.id}/${Date.now()}-${safeName(file.name)}`, file); }
       btn.textContent = 'Enviando…';
       const row = { assignment_id: a.id, student_id: profile.id, body, link_url: link || null, file_path, submitted_at: new Date().toISOString() };
-      const { error } = s ? await sb.from('submissions').update(row).eq('id', s.id) : await sb.from('submissions').insert(row);
+      // feedback: null porque la base no deja al alumno actualizar si su profe le dejó un comentario sin calificación.
+      const { error } = s ? await sb.from('submissions').update({ ...row, feedback: null }).eq('id', s.id) : await sb.from('submissions').insert(row);
       if (error) throw error;
       logEvent('submit', null, null, { title: a.title });
       toast(fs.length > 1 ? `Entrega enviada con tus ${fs.length} fotos ✔` : file ? 'Entrega enviada con tu archivo ✔' : 'Entrega enviada ✔', 'ok'); tareaDetalle(el, profile, id);

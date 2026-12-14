@@ -122,7 +122,7 @@ const PAGE = {
 
   gen(p, ctx) {
     let probs = make(p.gen, p.n || 5);
-    const drawQs = () => probs.map((q, i) => `<div class="q" data-i="${i}"><span class="qn">${i + 1}</span><div class="qt">${q.q}</div>${q.mode === 'sel' ? `<select class="ti"><option value="">👉 Elige…</option>${q.opts.map((o) => `<option>${esc(o)}</option>`).join('')}</select>` : `<input class="ti" type="text" inputmode="${q.mode === 'n' || q.mode === 'fs' ? 'decimal' : 'text'}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="✏️ Tu respuesta">`}<div class="qe"></div></div>`).join('');
+    const drawQs = () => probs.map((q, i) => `<div class="q" data-i="${i}"><span class="qn">${i + 1}</span><div class="qt">${q.q}</div>${q.mode === 'sel' ? `<select class="ti"><option value="">👉 Elige…</option>${q.opts.map((o) => `<option>${esc(o)}</option>`).join('')}</select>` : `<input class="ti" type="text" inputmode="${teclado(q)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="✏️ Tu respuesta">`}<div class="qe"></div></div>`).join('');
     ctx.act = {
       redraw(root) { probs = make(p.gen, p.n || 5); $('.qs', root).innerHTML = drawQs(); $('.res', root).textContent = ''; $('.res', root).className = 'res'; },
       check(root) { let ok = 0; $$('.q', root).forEach((q, i) => { const inp = $('.ti', q); const r = check(probs[i], inp.value); if (r.ok) ok++; inp.className = 'ti ' + (r.ok ? 'ok' : (inp.value ? 'bad' : '')); const e = $('.qe', q); e.className = 'qe ' + (r.ok ? 'ok' : 'bad');
@@ -155,7 +155,7 @@ const PAGE = {
       },
     };
     return `${head(p)}${p.intro ? `<p class="lp">${rich(p.intro)}</p>` : ''}<div class="gsteps">${S.map((s, i) => `<div class="gs" ${i ? 'hidden' : ''}><div class="gq"><span class="qn">${i + 1}</span><div class="qt">${s.q}</div></div>
-      ${(s.mode || 'n') === 'sel' ? `<div class="gopts">${s.opts.map((o) => `<button class="opt" data-go="${esc(o)}">${rich(o)}</button>`).join('')}</div>` : `<div class="grow2"><input class="ti" type="text" inputmode="${(s.mode || 'n') === 'n' || s.mode === 'fs' ? 'decimal' : 'text'}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="✏️ Tu respuesta"><button class="btn" data-gc>Comprobar</button></div>`}
+      ${(s.mode || 'n') === 'sel' ? `<div class="gopts">${s.opts.map((o) => `<button class="opt" data-go="${esc(o)}">${rich(o)}</button>`).join('')}</div>` : `<div class="grow2"><input class="ti" type="text" inputmode="${teclado(s)}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="✏️ Tu respuesta"><button class="btn" data-gc>Comprobar</button></div>`}
       ${s.hint ? `<div class="ghbar"><button class="btn ghost sm" data-gh>💡 Pista</button></div><div class="gh" hidden>💡 ${rich(s.hint)}</div>` : ''}<div class="gf" role="status"></div></div>`).join('')}</div><div class="gend nexthint" hidden>🎉 ¡Terminaste! Ahora tú solo en lo que sigue. Toca <b>SIGUIENTE →</b></div><div class="chk"><span class="res" role="status"></span></div>`;
   },
 
@@ -204,6 +204,19 @@ function head(p) { return `<header><span class="kick">${KICK[p.type]}</span><h1>
 const foot = () => `<div class="chk"><button class="btn big" data-check>✅ REVISAR</button><button class="btn ghost" data-reveal>💡 Ver respuestas</button><span class="res" role="status"></span></div>`;
 const howBox = (p) => { const [ic, tx] = HOW[p.type] || []; return tx ? `<div class="howto"><div class="hw-i">${ic}</div><div><div class="hw-t">${p.type === 'lesson' ? 'Cómo avanzar' : '¿Qué tengo que hacer?'}</div><div>${p.how || tx}</div></div></div>` : ''; };
 
+// Teclado del celular: el de números solo si la respuesta es un número positivo. El teclado de números de muchos
+// celulares no tiene «−» ni «/», así que las fracciones (1/4) y los negativos (−8) usan el teclado normal.
+const teclado = (q) => ((q.mode || 'n') === 'n' && !/-/.test(String(q.ans ?? '')) ? 'decimal' : 'text');
+
+// ---------- guardado del avance ----------
+// El avance se guarda medio segundo después de cada cambio. Si el alumno sale del módulo o cierra la página
+// antes, se guarda en ese momento (antes se perdía lo último que hizo).
+let pendiente = null; let avisado = 0;
+const guardarYa = () => { const g = pendiente; pendiente = null; g?.(); };
+window.addEventListener('hashchange', guardarYa); window.addEventListener('pagehide', guardarYa);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') guardarYa(); });
+function avisoGuardar() { if (Date.now() - avisado < 60000) return; avisado = Date.now(); toast('⚠️ No se pudo guardar tu avance. Revisa tu internet; se volverá a intentar en tu siguiente paso.', 'err'); }
+
 // ---------- vista principal ----------
 export async function moduloView(el, { profile, param }) {
   const id = param[0];
@@ -223,7 +236,10 @@ export async function moduloView(el, { profile, param }) {
   const isDone = (k) => { const d = st.done[k]; return !!d && ((d.s || 0) >= thr(k) || !!d.sk); };
   const pct = () => Math.round(pages.filter((_, k) => isDone(k)).length / pages.length * 100);
   const firstOpen = () => { const k = pages.findIndex((_, x) => !isDone(x)); return k < 0 ? pages.length - 1 : k; };
-  const save = () => { if (preview) return; clearTimeout(timer); timer = setTimeout(() => sb.from('module_progress').upsert({ student_id: profile.id, module: id, done: st.done, last: i, pct: pct(), updated_at: new Date().toISOString() }).then(({ error }) => { if (error) console.warn('progreso', error.message); }), 500); };
+  const save = () => { if (preview) return; clearTimeout(timer);
+    const go = () => { if (pendiente === go) pendiente = null; return sb.from('module_progress').upsert({ student_id: profile.id, module: id, done: st.done, last: i, pct: pct(), updated_at: new Date().toISOString() })
+      .then(({ error }) => { if (error) { console.warn('progreso', error.message); avisoGuardar(); } }, () => avisoGuardar()); };
+    pendiente = go; timer = setTimeout(go, 500); };
   const mark = (k, s, extra) => { const old = st.done[k] || {}; st.done[k] = { ...old, s: Math.round(Math.max(s, old.s || 0) * 100) / 100, at: Date.now(), ...(extra || {}) }; save(); drawProgress(); nav(); };
   const flush = (k) => { if (curSecs > 0) { const old = st.done[k] || {}; st.done[k] = { ...old, t: (old.t || 0) + curSecs }; curSecs = 0; save(); } };
   const canGo = () => { if (!guided) return true; const p = pages[i]; if (['intro', 'practica', 'hoja'].includes(p.type)) return true; return isDone(i); };
